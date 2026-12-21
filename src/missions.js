@@ -32,7 +32,7 @@ export function createMissions({ scene, net, hud, audio, save, data, getTime }) 
   // Titik penting: landmark + beberapa titik acak di jalan bernama.
   const named = data.roads.filter((r) => r.n && r.p.length >= 4 && !/^Gang/.test(r.n));
   const places = [
-    { ...LANDMARKS.masjid }, { ...LANDMARKS.mopah }, { ...LANDMARKS.lampuSatu },
+    { ...LANDMARKS.masjid }, { ...LANDMARKS.mopah }, { ...LANDMARKS.lampuSatu }, { ...LANDMARKS.noken },
     ...(data.pois.tuguLibra ? [{ x: data.pois.tuguLibra[0], z: data.pois.tuguLibra[1], name: 'Tugu Libra' }] : []),
   ];
   for (let i = 0; i < 6 && named.length; i++) {

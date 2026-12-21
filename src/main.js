@@ -101,7 +101,7 @@ input.on('horn', (on) => audio.horn(on));
 const unlockAudio = () => audio.unlock();
 addEventListener('keydown', unlockAudio); addEventListener('pointerdown', unlockAudio);
 const landmarkMarkers = [
-  { ...LANDMARKS.masjid, kind: 'masjid' }, { ...LANDMARKS.mopah, kind: 'mopah' }, { ...LANDMARKS.lampuSatu, kind: 'lampuSatu' },
+  { ...LANDMARKS.masjid, kind: 'masjid' }, { ...LANDMARKS.mopah, kind: 'mopah' }, { ...LANDMARKS.lampuSatu, kind: 'lampuSatu' }, { ...LANDMARKS.noken, kind: 'noken' },
   ...(data.pois.tuguLibra ? [{ x: data.pois.tuguLibra[0], z: data.pois.tuguLibra[1], kind: 'tugu' }] : []),
 ];
 const markerBuf = [...landmarkMarkers];
@@ -110,6 +110,7 @@ const announcer = createAnnouncer([
   { ...LANDMARKS.masjid, r: 120, text: 'Anda melewati Masjid Raya Al-Aqsha Merauke' },
   { ...LANDMARKS.mopah, r: 260, text: 'Selamat datang di Bandara Mopah' },
   { ...LANDMARKS.lampuSatu, r: 260, text: 'Selamat datang di Pantai Lampu Satu' },
+  { ...LANDMARKS.noken, r: 70, text: 'Selamat datang di Toko Noken ID, pasarnya Pace Mace!' },
   ...(data.pois.tuguLibra ? [{ x: data.pois.tuguLibra[0], z: data.pois.tuguLibra[1], r: 60, text: 'Ini Tugu Libra, ikon Kota Merauke' }] : []),
 ], { gap: 4 });
 input.on('reset', () => {

@@ -1,4 +1,4 @@
-// Landmark buatan tangan: Masjid Raya Al-Aqsha, Tugu Libra, Terminal Mopah, mercusuar Lampu Satu.
+// Landmark buatan tangan: Masjid Raya Al-Aqsha, Tugu Libra, Terminal Mopah, mercusuar Lampu Satu, Toko NOKEN.ID.
 import * as THREE from 'three';
 import { LANDMARKS } from './geo.js';
 import { polygonArea } from './geometry.js';
@@ -176,11 +176,82 @@ function buildLighthouse(scene, data, night) {
   return { polys: [circlePoly(x, z, 3.6)], update(dt, nightLevel) { spin.rotation.y += dt * 0.9; beamM.opacity = 0.18 * nightLevel; } };
 }
 
+// Toko NOKEN.ID: ruko 2 lantai, papan reklame besar di atap, logo di dinding samping,
+// tiang reklame di tepi jalan, dan lampu hias warna-warni berkejaran di sekeliling bangunan.
+function buildNoken(scene, net, night) {
+  const L = LANDMARKS.noken, PINK = 0xf2287a, W = 12, D = 9, H = 7.2;
+  const n = net.nearest(L.x, L.z, 200);
+  let x = L.x, z = L.z;
+  if (n) { const dx = L.x - n.px, dz = L.z - n.pz, len = Math.hypot(dx, dz) || 1, off = n.road.w / 2 + 4 + D / 2; x = n.px + dx / len * off; z = n.pz + dz / len * off; }
+  const g = new THREE.Group(); g.name = 'noken'; faceRoad(g, net, x, z);
+  const tex = (url) => { const t = new THREE.TextureLoader().load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const glowing = (map, extra = {}) => { const m = new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0, ...extra }); night.push(m); return m; };
+  const cream = mat(0xfdf6ee), pink = mat(PINK), white = mat(0xffffff), dark = mat(0x2b2b2b);
+  const fz = -D / 2; // sisi depan (menghadap jalan)
+
+  add(g, new THREE.BoxGeometry(W + 6, 0.06, 5), mat(0xbdbdbd), 0, 0.03, fz - 2.5, false);   // pelataran parkir
+  add(g, new THREE.BoxGeometry(W, H, D), cream, 0, H / 2, 0);
+  add(g, new THREE.BoxGeometry(W + 0.2, 0.5, D + 0.2), pink, 0, 3.6, 0);                  // pita pink antarlantai
+  add(g, new THREE.BoxGeometry(W + 0.3, 0.6, D + 0.3), pink, 0, H + 0.1, 0);              // lis atap
+  const shopGlass = new THREE.MeshLambertMaterial({ color: 0x9fd4e8, emissive: 0xffe2a8, emissiveIntensity: 0 }); night.push(shopGlass);
+  add(g, new THREE.BoxGeometry(10, 2.6, 0.1), shopGlass, 0, 1.5, fz - 0.03, false);         // etalase kaca
+  for (const sx of [-5, -2.5, 2.5, 5]) add(g, new THREE.BoxGeometry(0.14, 2.8, 0.16), white, sx, 1.5, fz - 0.06, false);
+  add(g, new THREE.BoxGeometry(1.8, 2.4, 0.12), dark, 0, 1.2, fz - 0.07, false);           // pintu
+  for (const sx of [-3.9, -1.3, 1.3, 3.9]) add(g, new THREE.BoxGeometry(1.8, 1.5, 0.1), shopGlass, sx, 5.3, fz - 0.03, false);
+  // kanopi belang pink-putih
+  const stripes = canvasTex(256, 32, (c, w, h) => { for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#ffffff' : '#f2287a'; c.fillRect(i * w / 16, 0, w / 16, h); } });
+  const awn = add(g, new THREE.BoxGeometry(11, 0.12, 1.8), new THREE.MeshLambertMaterial({ map: stripes }), 0, 3.05, fz - 0.85);
+  awn.rotation.x = 0.28;
+  // papan reklame besar di atap
+  for (const sx of [-3.5, 3.5]) add(g, new THREE.BoxGeometry(0.3, 2, 0.3), dark, sx, H + 1, fz + 1.2);
+  add(g, new THREE.BoxGeometry(11.6, 3.3, 0.3), pink, 0, H + 3.4, fz + 1.2);
+  add(g, new THREE.BoxGeometry(11, 2.8, 0.1), white, 0, H + 3.4, fz + 1.02, false);
+  const ad = new THREE.Mesh(new THREE.PlaneGeometry(10.8, 2.66), glowing(tex('assets/noken-tailgate.png'), { transparent: true, alphaTest: 0.1 }));
+  ad.position.set(0, H + 3.4, fz + 0.96); ad.rotation.y = Math.PI; g.add(ad);
+  // logo besar di kedua dinding samping
+  const logoMat = glowing(tex('assets/noken-logo.jpg'));
+  for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), logoMat); p.position.set(s * (W / 2 + 0.03), 4.5, 0.5); p.rotation.y = s * Math.PI / 2; g.add(p); }
+  // tiang reklame di tepi jalan, logo dua sisi
+  const px = W / 2 + 1.5, pz = fz - 3.2;
+  add(g, new THREE.BoxGeometry(0.5, 6, 0.5), dark, px, 3, pz);
+  add(g, new THREE.BoxGeometry(3.4, 3.4, 0.35), pink, px, 7.2, pz);
+  for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), logoMat); p.position.set(px, 7.2, pz + s * 0.18); p.rotation.y = s > 0 ? 0 : Math.PI; g.add(p); }
+
+  // Lampu hias: bola kecil tiap ±0,5 m di sepanjang garis, 4 warna bergiliran.
+  const pts = [], line = (ax, ay, az, bx, by, bz) => {
+    const k = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay, bz - az) / 0.5));
+    for (let i = 0; i < k; i++) pts.push([ax + (bx - ax) * i / k, ay + (by - ay) * i / k, az + (bz - az) * i / k]);
+  };
+  const rw = W / 2 + 0.2, rd = D / 2 + 0.2, ry = H + 0.45;
+  line(-rw, ry, -rd, rw, ry, -rd); line(rw, ry, -rd, rw, ry, rd); line(rw, ry, rd, -rw, ry, rd); line(-rw, ry, rd, -rw, ry, -rd); // keliling atap
+  for (const [cx, cz] of [[-rw, -rd], [rw, -rd], [rw, rd], [-rw, rd]]) line(cx, 0.3, cz, cx, ry, cz);                       // sudut tegak
+  line(-rw, 3.9, -rd, rw, 3.9, -rd); line(rw, 3.9, -rd, rw, 3.9, rd); line(-rw, 3.9, rd, -rw, 3.9, -rd);                   // pita lantai
+  const bx = 5.9, by0 = H + 1.7, by1 = H + 5.1, bz = fz + 1.0;
+  line(-bx, by0, bz, bx, by0, bz); line(bx, by0, bz, bx, by1, bz); line(bx, by1, bz, -bx, by1, bz); line(-bx, by1, bz, -bx, by0, bz); // bingkai reklame
+  line(-5.5, 2.75, fz - 1.75, 5.5, 2.75, fz - 1.75);                                                                        // tepi kanopi
+  const COLORS = [0xffd54f, 0xff4081, 0x40c4ff, 0x69f0ae], bulb = new THREE.SphereGeometry(0.09, 6, 4), groups = [], m4 = new THREE.Matrix4();
+  COLORS.forEach((c, k) => {
+    const list = pts.filter((_, i) => i % 4 === k), m = new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.4 });
+    const im = new THREE.InstancedMesh(bulb, m, list.length);
+    list.forEach((p, i) => im.setMatrixAt(i, m4.makeTranslation(p[0], p[1], p[2])));
+    g.add(im); groups.push(m);
+  });
+  scene.add(g);
+  let t = 0;
+  return {
+    polys: [rectPoly(g, 0, 0, W + 0.4, D + 0.4), rectPoly(g, px, pz, 0.8, 0.8)],
+    clear: { x, z, r: 13 },
+    // efek berkejaran: tiap 0,25 s satu warna meredup bergantian; makin terang saat malam
+    update(dt, nl) { t += dt; const step = Math.floor(t * 4) % 4, base = 0.35 + nl * 1.8; groups.forEach((m, k) => { m.emissiveIntensity = k === step ? base * 0.15 : base; }); },
+  };
+}
+
 export function buildLandmarks(scene, data, net) {
   const nightMaterials = [];
   const colliderPolys = [...buildMasjid(scene, net, nightMaterials), ...buildTugu(scene, data, nightMaterials)];
   const mopah = buildMopah(scene, data, net, nightMaterials);
   const light = buildLighthouse(scene, data, nightMaterials);
-  colliderPolys.push(...mopah.polys, ...light.polys);
-  return { colliderPolys, nightMaterials, clear: [mopah.clear], update: light.update };
+  const shop = buildNoken(scene, net, nightMaterials);
+  colliderPolys.push(...mopah.polys, ...light.polys, ...shop.polys);
+  return { colliderPolys, nightMaterials, clear: [mopah.clear, shop.clear], update(dt, nl) { light.update(dt, nl); shop.update(dt, nl); } };
 }

@@ -236,6 +236,8 @@ export function buildWorld(data, scene, clear = []) {
 
   // Pohon, kelapa, musamus.
   const sc = scatter(data, 7);
+  const clearOf = ([x, z]) => !clear.some((k) => Math.hypot(x - k.x, z - k.z) < k.r + 3); // jangan tumbuh menembus landmark
+  sc.trees = sc.trees.filter(clearOf); sc.palms = sc.palms.filter(clearOf);
   // Variasi pohon (satu geometri berwarna per jenis, shading datar ala low-poly).
   const treeMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const TRUNK = 0x6b4a2f, fr = mulberry32(31);

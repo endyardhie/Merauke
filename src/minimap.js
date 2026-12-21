@@ -1,7 +1,7 @@
 // Minimap bulat yang ikut berputar, dan peta penuh (utara di atas) yang bisa digeser/di-zoom.
 const MPP = 4; // meter per piksel pada gambar dasar
 // Lencana huruf berwarna (emoji tidak tampil sama di semua perangkat).
-const ICON = { masjid: ['M', '#1b7f3b'], mopah: ['B', '#1565c0'], lampuSatu: ['P', '#00838f'], tugu: ['T', '#8d6e00'], pickup: ['!', '#ff8f00'], target: ['★', '#e64a19'] };
+const ICON = { masjid: ['M', '#1b7f3b'], mopah: ['B', '#1565c0'], lampuSatu: ['P', '#00838f'], tugu: ['T', '#8d6e00'], noken: ['N', '#f2287a'], pickup: ['!', '#ff8f00'], target: ['★', '#e64a19'] };
 const ROAD_STYLE = (t) => {
   const b = t.replace('_link', '');
   if (['motorway', 'trunk', 'primary', 'secondary'].includes(b)) return ['#ffe9a8', 1];

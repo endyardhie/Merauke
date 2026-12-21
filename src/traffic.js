@@ -110,21 +110,21 @@ function bicycleGeo(frame, rider) {
   ]);
 }
 
+const BIG = /^(trunk|primary|secondary|tertiary)/;
 const PAINT = [0xf5f5f5, 0x263238, 0x1565c0, 0xc62828, 0x9e9e9e, 0x2e7d32, 0x6d4c41, 0xb0bec5, 0x37474f, 0xffffff];
 // jenis: bentuk, kecepatan jelajah (m/s), jari-jari tabrakan, geser lajur dari tepi
 const KINDS = [
-  { n: 8, r: 1.8, cruise: [8, 12], make: (i) => carGeo({ paint: PAINT[i % PAINT.length] }) },                                               // sedan
-  { n: 7, r: 1.8, cruise: [8, 11], make: (i) => carGeo({ paint: PAINT[(i + 3) % PAINT.length], L: 4.5, bodyH: 0.62, cabinH: 0.62, cabinLen: 2.9, cabinZ: 0.35 }) }, // MPV
-  { n: 3, r: 2.2, cruise: [8, 12], make: (i) => pickupGeo(PAINT[(i + 5) % PAINT.length]) },
-  { n: 4, r: 1.9, cruise: [7, 10], make: (i) => vanGeo(pick([0x29b6f6, 0xfdd835, 0x66bb6a]), 0xffffff) },                                 // angkot
-  { n: 2, r: 2.8, cruise: [6, 9], make: () => truckGeo(pick([0xf9a825, 0x1565c0, 0xc62828]), 0xeceff1) },
-  { n: 11, r: 1.0, cruise: [9, 13], bike: true, make: () => motorGeo(pick([0xe53935, 0x1e88e5, 0x212121, 0xfdd835, 0xffffff]), randomPersonOpts(), pick([0xffffff, 0x212121, 0xe53935, 0x1e88e5, 0xfdd835])) },
-  { n: 4, r: 0.8, cruise: [4, 5.5], bike: true, edge: true, make: () => bicycleGeo(pick([0x1e88e5, 0xe53935, 0x43a047, 0x212121]), randomPersonOpts()) },
+  { n: 14, r: 1.8, cruise: [8, 12], make: (i) => carGeo({ paint: PAINT[i % PAINT.length] }) },                                               // sedan
+  { n: 12, r: 1.8, cruise: [8, 11], make: (i) => carGeo({ paint: PAINT[(i + 3) % PAINT.length], L: 4.5, bodyH: 0.62, cabinH: 0.62, cabinLen: 2.9, cabinZ: 0.35 }) }, // MPV
+  { n: 6, r: 2.2, cruise: [8, 12], make: (i) => pickupGeo(PAINT[(i + 5) % PAINT.length]) },
+  { n: 7, r: 1.9, cruise: [7, 10], make: (i) => vanGeo(pick([0x29b6f6, 0xfdd835, 0x66bb6a]), 0xffffff) },                                 // angkot
+  { n: 4, r: 2.8, cruise: [6, 9], make: () => truckGeo(pick([0xf9a825, 0x1565c0, 0xc62828]), 0xeceff1) },
+  { n: 22, r: 1.0, cruise: [9, 13], bike: true, make: () => motorGeo(pick([0xe53935, 0x1e88e5, 0x212121, 0xfdd835, 0xffffff]), randomPersonOpts(), pick([0xffffff, 0x212121, 0xe53935, 0x1e88e5, 0xfdd835])) },
+  { n: 7, r: 0.8, cruise: [4, 5.5], bike: true, edge: true, make: () => bicycleGeo(pick([0x1e88e5, 0xe53935, 0x43a047, 0x212121]), randomPersonOpts()) },
 ];
 
 export function createTraffic(scene, net) {
   const okRoad = (r) => !/^(track|service)$/.test(r.t);
-  const nodes = [...net.nodes.values()].filter((n) => n.comp === net.mainComp && n.edges.some((e) => okRoad(e.road)));
   const agents = [];
   for (const k of KINDS) for (let i = 0; i < k.n; i++) {
     const m = new THREE.Mesh(k.make(i), vertexMat);
@@ -132,14 +132,21 @@ export function createTraffic(scene, net) {
     agents.push({ m, kind: k, bike: !!k.bike, r: k.r, a: null, b: null, road: null, s: 0, len: 1, v: 0, cruise: 0, x: 0, z: 0, h: 0, blocked: 0, honkCd: 0, alive: false });
   }
   const setEdge = (ag, a, e) => { ag.a = a; ag.b = e.to; ag.road = e.road; ag.len = Math.max(0.1, e.len); ag.s = 0; };
+  // Muncul di jalan dekat pemain: pilih titik acak 70–250 m, ambil ruas jalan terdekat.
+  const isMain = (r) => okRoad(r) && net.nodes.get(`${r.p[0]},${r.p[1]}`)?.comp === net.mainComp;
   const spawn = (ag, car) => {
-    for (let tries = 0; tries < 30; tries++) {
-      const n = nodes[Math.floor(Math.random() * nodes.length)];
-      const d = Math.hypot(n.x - car.x, n.z - car.z);
-      if (d < 120 || d > 400) continue;
-      const opts = n.edges.filter((e) => okRoad(e.road));
-      if (!opts.length) continue;
-      setEdge(ag, n, opts[Math.floor(Math.random() * opts.length)]);
+    const fx = -Math.sin(car.heading), fz = -Math.cos(car.heading);
+    for (let tries = 0; tries < 15; tries++) {
+      const ang = Math.random() * 6.283, dist = 70 + Math.random() * 180;
+      const hit = net.nearest(car.x + Math.cos(ang) * dist, car.z + Math.sin(ang) * dist, 60, isMain);
+      if (!hit) continue;
+      const d = Math.hypot(hit.px - car.x, hit.pz - car.z), ahead = (hit.px - car.x) * fx + (hit.pz - car.z) * fz;
+      if (d < 70 || d > 260 || (d < 130 && ahead > d * 0.5)) continue; // jangan muncul tiba-tiba di depan mata
+      if (!BIG.test(hit.road.t) && Math.random() < 0.5) continue;      // lebih sering di jalan besar
+      const { a, b } = hit.seg, flip = Math.random() < 0.5, from = flip ? b : a, to = flip ? a : b;
+      const e = from.edges.find((x) => x.to === to);
+      if (!e) continue;
+      setEdge(ag, from, e); ag.s = (flip ? 1 - hit.t : hit.t) * ag.len;
       const [c0, c1] = ag.kind.cruise; ag.cruise = c0 + Math.random() * (c1 - c0); ag.v = ag.cruise;
       ag.h = Math.atan2(-(ag.b.x - ag.a.x), -(ag.b.z - ag.a.z));
       ag.alive = true; ag.m.visible = true; ag.blocked = 0;
@@ -157,7 +164,7 @@ export function createTraffic(scene, net) {
     update(dt, car, audio) {
       for (const ag of agents) {
         if (!ag.alive) { spawn(ag, car); continue; }
-        if (Math.hypot(ag.x - car.x, ag.z - car.z) > 450) { ag.alive = false; ag.m.visible = false; continue; }
+        if (Math.hypot(ag.x - car.x, ag.z - car.z) > 290) { ag.alive = false; ag.m.visible = false; continue; }
         // rem bila ada kendaraan/pemain di depan dalam 12 m
         const fx = -Math.sin(ag.h), fz = -Math.cos(ag.h);
         const inFront = (o) => { const dx = o.x - ag.x, dz = o.z - ag.z, ahead = dx * fx + dz * fz; return ahead > 0 && ahead < 12 && Math.abs(dx * fz - dz * fx) < 2.6; };
