@@ -110,7 +110,7 @@ Sengaja **tidak ada musik**. Yang terdengar hanya suara-suara yang memang ada di
 | **W** / **↑** | Gas |
 | **S** / **↓** | Rem, tahan untuk mundur |
 | **A D** / **← →** | Belok |
-| **Spasi** | Rem tangan (buat yang mau gaya drift 😎) |
+| **Spasi** | Rem tangan (buat yang mau gaya drift) |
 | **H** | Klakson |
 | **E** | Terima / batalkan antaran |
 | **M** | Buka peta besar |
@@ -131,7 +131,7 @@ Tombol besar **GAS**, **REM**, **◀ ▶**, dan **Klakson** langsung muncul di l
 Karena itu, wajar kalau ada yang belum sempurna:
 - Bentuk bangunan dan landmark dibuat **mirip-mirip saja**, tidak persis aslinya.
 - Peta mengikuti data terbuka, jadi mungkin ada jalan atau gedung baru yang belum tercatat.
-- Lalu lintasnya masih sederhana dan sesekali bertingkah lucu. 😅
+- Lalu lintasnya masih sederhana dan sesekali bertingkah lucu.
 
 Kalau ketemu hal yang aneh atau punya ide seru, silakan sampaikan lewat [**Issues**](https://github.com/endyardhie/Merauke/issues). Masukan dari warga Merauke paling ditunggu! 🙌
 
