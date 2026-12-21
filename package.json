@@ -1,0 +1,10 @@
+{
+  "name": "merauke",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/",
+    "fetch": "node tools/fetch-osm.mjs",
+    "serve": "python3 -m http.server 8080"
+  }
+}
