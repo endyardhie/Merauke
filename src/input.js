@@ -18,7 +18,9 @@ export function createInput(root = window) {
   };
   root.addEventListener('keydown', (e) => {
     const n = KEYS[e.code] || ACTIONS[e.code];
-    if (!n || (e.target?.tagName === 'INPUT' && e.code !== 'Escape' && e.code !== 'KeyP')) return; // slider volume tetap bisa digeser
+    const tag = e.target?.tagName;
+    if (!n || ((tag === 'INPUT' && e.target.type !== 'range') || tag === 'TEXTAREA')) return; // sedang mengetik (chat): semua huruf untuk teks
+    if (tag === 'INPUT' && e.code !== 'Escape' && e.code !== 'KeyP') return; // slider volume tetap bisa digeser
     e.preventDefault();
     if (e.repeat && !KEYS[e.code]) return;
     press(n, true);

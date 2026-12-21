@@ -24,7 +24,19 @@
   <button data-act="pause" title="Jeda (P)">Jeda</button>
 </div>
 
-<button id="share" title="Bagikan link game ini">🔗 Bagikan</button>
+<div id="topright">
+  <button id="chatBtn" hidden title="Chat dengan pengunjung lain">💬<span class="lbl"> Chat</span><i class="dot" hidden></i></button>
+  <button id="share" title="Bagikan link game ini">🔗<span class="lbl"> Bagikan</span></button>
+</div>
+<div id="chat" hidden>
+  <div class="head"><b>💬 Chat Pengunjung</b><button type="button" class="close" title="Tutup (Esc)">✕</button></div>
+  <div class="msgs" aria-live="polite"></div>
+  <form>
+    <input class="name" maxlength="20" placeholder="Nama panggilan" autocomplete="nickname">
+    <div class="row"><input class="text" maxlength="200" placeholder="Tulis pesan…" autocomplete="off" enterkeyhint="send"><button>Kirim</button></div>
+  </form>
+  <small>Jaga sopan santun, ya. Jangan bagikan nomor HP atau alamat rumah.</small>
+</div>
 
 <div id="touch">
   <div class="pad left"><button data-hold="left">◀</button><button data-hold="right">▶</button></div>

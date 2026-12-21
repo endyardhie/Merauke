@@ -20,6 +20,7 @@ import { createLife } from './life.js';
 import { pushCircle } from './collision.js';
 import { createAnnouncer } from './announcer.js';
 import { createNokenHunt, NOKEN_TOTAL } from './noken-hunt.js';
+import { createChat } from './chat.js';
 
 const $ = (s) => document.querySelector(s);
 const bar = $('#loading .bar i'), loadText = $('#loading p');
@@ -98,6 +99,7 @@ const missions = createMissions({ scene, net, hud, audio, save, data, getTime: (
 input.on('interact', () => missions.interact(car));
 const traffic = createTraffic(scene, net);
 const hunt = createNokenHunt({ scene, net, data, hud, audio, save });
+createChat();
 const life = createLife(scene, net, data);
 input.on('horn', (on) => audio.horn(on));
 const unlockAudio = () => audio.unlock();
