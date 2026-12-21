@@ -38,6 +38,11 @@ export function createCarMesh(color = 0xf3f3f0) {
   box(1.62, 0.04, 1.4, trim, 0, 1.06, 1.78);                  // lantai bak
   for (const s of [-1, 1]) box(0.08, 0.42, 1.5, paint, s * 0.88, 1.29, 1.82); // dinding bak
   box(1.84, 0.42, 0.08, paint, 0, 1.29, 2.56);                // pintu bak (tailgate)
+  // stiker logo NOKEN.ID di pintu bak (sisi belakang)
+  const logo = new THREE.TextureLoader().load('assets/noken-tailgate.png');
+  logo.colorSpace = THREE.SRGBColorSpace; logo.anisotropy = 4;
+  const decal = new THREE.Mesh(new THREE.PlaneGeometry(1.56, 0.384), new THREE.MeshLambertMaterial({ map: logo, transparent: true, alphaTest: 0.1 }));
+  decal.position.set(0, 1.29, 2.602); g.add(decal); // bidang menghadap +Z = ke belakang
   box(1.6, 0.06, 0.08, black, 0, 1.5, 1.12);                  // palang sport bar
   // depan: gril, lampu, bemper
   box(1.3, 0.34, 0.06, black, 0, 0.88, -2.6);

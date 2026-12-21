@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { ribbon, polygonArea, mulberry32, bbox, wallEdges } from './geometry.js';
 import { scatter } from './scatter.js';
+import { mergeParts } from './parts.js';
 
 const Y = { beach: 0.04, sea: 0.06, water: 0.08, aero: 0.1, track: 0.12, service: 0.13, minor: 0.14, main: 0.15, mark: 0.17 };
 const ROAD_BUCKET = (t) => {
@@ -235,16 +236,35 @@ export function buildWorld(data, scene, clear = []) {
 
   // Pohon, kelapa, musamus.
   const sc = scatter(data, 7);
-  const trunk = new THREE.MeshLambertMaterial({ color: 0x6b4a2f });
-  const leaf = new THREE.MeshLambertMaterial({ color: 0x3f7a35, flatShading: true });
-  const trunkGeo = new THREE.CylinderGeometry(0.22, 0.32, 3, 5); trunkGeo.translate(0, 1.5, 0);
-  const crownGeo = new THREE.IcosahedronGeometry(2.4, 0); crownGeo.translate(0, 4.4, 0);
+  // Variasi pohon (satu geometri berwarna per jenis, shading datar ala low-poly).
+  const treeMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const TRUNK = 0x6b4a2f, fr = mulberry32(31);
+  const mix = (p, a, b) => () => (fr() < p ? a : b);
+  const ico = (r, d = 0) => new THREE.IcosahedronGeometry(r, d);
+  const trunkG = (h, r0 = 0.32) => ({ geo: new THREE.CylinderGeometry(r0 * 0.7, r0, h, 5), color: TRUNK, y: h / 2 });
+  const blobs = (n, R, y, color, size = 0.22) => Array.from({ length: n }, (_, i) => {
+    const a = i / n * 6.283 + fr(), rr = R * (0.75 + fr() * 0.2);
+    return { geo: new THREE.OctahedronGeometry(size), color, x: Math.cos(a) * rr, y: y + (fr() - 0.5) * 1.2, z: Math.sin(a) * rr };
+  });
+  const TREES = [
+    { w: 30, geo: mergeParts([trunkG(3), { geo: ico(2.4), y: 4.4, faceColor: mix(0.5, 0x3f7a35, 0x4c8a3c) }]) },                       // rindang
+    { w: 14, geo: mergeParts([trunkG(3.4, 0.36), { geo: ico(2.6, 1), y: 4.6, sy: 0.5, sx: 1.25, sz: 1.25, faceColor: mix(0.45, 0xd32f2f, 0x3d7a33) }]) }, // flamboyan bunga merah
+    { w: 14, geo: mergeParts([trunkG(2.6), { geo: ico(2.3), y: 3.9, faceColor: mix(0.5, 0x2e6b2f, 0x255a27) }, ...blobs(8, 2.6, 3.5, 0xffa726, 0.24)]) }, // mangga berbuah
+    { w: 10, geo: mergeParts([trunkG(3.2, 0.28), { geo: ico(2.1, 1), y: 4.6, faceColor: mix(0.55, 0xfdd835, 0x689f38) }]) },              // tabebuya kuning
+    { w: 14, geo: mergeParts([{ geo: ico(1.4, 1), y: 1.1, sy: 0.8, faceColor: mix(0.5, 0xec407a, 0x43a047) }, ...blobs(6, 1.6, 1.2, 0xf8bbd0, 0.2)]) }, // bugenvil
+    { w: 10, geo: mergeParts([trunkG(1.6, 0.22), { geo: new THREE.ConeGeometry(1.6, 3.2, 7), color: 0x2f6a3a, y: 3.0 }, { geo: new THREE.ConeGeometry(1.2, 2.4, 7), color: 0x36773f, y: 4.6 }]) }, // cemara
+  ];
+  const total = TREES.reduce((t, k) => t + k.w, 0), kindRnd = mulberry32(77), byKind = TREES.map(() => []);
+  for (const t of sc.trees) { let r = kindRnd() * total, k = 0; while ((r -= TREES[k].w) > 0) k++; byKind[k].push(t); }
   const put = (o, [x, z, s]) => { o.position.set(x, 0, z); o.scale.setScalar(s); o.rotation.y = x * 13.1 % 6.28; };
-  root.add(...instanced(trunkGeo, trunk, sc.trees, put), ...instanced(crownGeo, leaf, sc.trees, put));
-  const palmTrunk = new THREE.CylinderGeometry(0.16, 0.26, 7, 5); palmTrunk.translate(0, 3.5, 0);
-  const palmCrown = new THREE.ConeGeometry(3.4, 1.6, 7, 1, true); palmCrown.rotateX(Math.PI); palmCrown.translate(0, 6.8, 0);
-  const palmMat = new THREE.MeshLambertMaterial({ color: 0x4f8a2c, side: THREE.DoubleSide, flatShading: true });
-  root.add(...instanced(palmTrunk, new THREE.MeshLambertMaterial({ color: 0x8a6d4e }), sc.palms, put), ...instanced(palmCrown, palmMat, sc.palms, put));
+  TREES.forEach((k, i) => root.add(...instanced(k.geo, treeMat, byKind[i], put, 1000)));
+  // kelapa dengan buah
+  const palmGeo = mergeParts([
+    { geo: new THREE.CylinderGeometry(0.16, 0.26, 7, 5), color: 0x8a6d4e, y: 3.5 },
+    { geo: new THREE.ConeGeometry(3.4, 1.6, 7, 1, true), color: 0x4f8a2c, y: 6.8, rx: Math.PI },
+    ...blobs(4, 0.35, 6.7, 0x7a5a2a, 0.25),
+  ]);
+  root.add(...instanced(palmGeo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), sc.palms, put));
   const musGeo = new THREE.ConeGeometry(0.9, 3.2, 6); musGeo.translate(0, 1.6, 0);
   root.add(...instanced(musGeo, new THREE.MeshLambertMaterial({ color: 0x9a6342, flatShading: true }), sc.musamus, put));
 

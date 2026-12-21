@@ -1,7 +1,7 @@
-// Kehidupan kota: rusa menyeberang di pinggiran, pejalan kaki di sekitar landmark. Semua tanpa wajah.
+// Kehidupan kota: rusa menyeberang di pinggiran, warga berjalan di trotoar dan di sekitar landmark. Semua tanpa wajah.
 import * as THREE from 'three';
-import { mergeParts } from './traffic.js';
-import { personMesh } from './missions.js';
+import { mergeParts, personMesh } from './parts.js';
+import { lanePoint } from './lane.js';
 import { LANDMARKS } from './geo.js';
 
 function deerGeo() {
@@ -38,8 +38,41 @@ export function createLife(scene, net, data) {
     walkers.push({ p, cx: n.px - fz * off, cz: n.pz + fx * off, fx, fz, ph: Math.random() * 6, span: 6 + Math.random() * 8 });
   }
 
+  // Warga berkeliaran di trotoar sekitar pemain (muncul 40–220 m, hilang bila > 260 m).
+  const nodes = [...net.nodes.values()].filter((n) => n.edges.length && !/^(track)$/.test(n.edges[0].road.t));
+  const people = Array.from({ length: 36 }, () => {
+    const m = personMesh(); m.visible = false; m.castShadow = false; scene.add(m);
+    return { m, alive: false, a: null, b: null, road: null, s: 0, len: 1, v: 0, side: 1, x: 0, z: 0, ph: 0, life: 0 };
+  });
+  const setEdge = (w, a, e) => { w.a = a; w.b = e.to; w.road = e.road; w.len = Math.max(0.1, e.len); w.s = 0; };
+  const spawnPerson = (w, car) => {
+    for (let tries = 0; tries < 12; tries++) {
+      const n = nodes[Math.floor(Math.random() * nodes.length)], d = Math.hypot(n.x - car.x, n.z - car.z);
+      if (d < 40 || d > 220) continue;
+      setEdge(w, n, n.edges[Math.floor(Math.random() * n.edges.length)]);
+      w.s = Math.random() * w.len; w.side = Math.random() < 0.5 ? 1 : -1;
+      w.v = Math.random() < 0.2 ? 0 : 1.0 + Math.random() * 0.6; // sebagian berdiri santai
+      w.life = 40 + Math.random() * 60; w.ph = Math.random() * 6; w.alive = true; w.m.visible = true;
+      w.m.rotation.y = Math.random() * 6.28;
+      return;
+    }
+  };
+
   return {
+    people,
     update(dt, car) {
+      for (const w of people) {
+        if (!w.alive) { spawnPerson(w, car); continue; }
+        w.life -= dt;
+        const far = Math.hypot(w.x - car.x, w.z - car.z);
+        if (far > 260 || (w.life < 0 && far > 80)) { w.alive = false; w.m.visible = false; continue; }
+        w.s += w.v * dt;
+        while (w.s >= w.len) { const e = w.b.edges.filter((x) => x.to !== w.a), all = e.length ? e : w.b.edges; const ex = w.s - w.len; setEdge(w, w.b, all[Math.floor(Math.random() * all.length)]); w.s = ex; }
+        [w.x, w.z] = lanePoint(w.a.x, w.a.z, w.b.x, w.b.z, w.s / w.len, w.side * (w.road.w / 2 + 1.4));
+        w.ph += dt * w.v * 6;
+        w.m.position.set(w.x, Math.abs(Math.sin(w.ph)) * 0.05, w.z);
+        if (w.v) w.m.rotation.y = Math.atan2(-(w.b.x - w.a.x), -(w.b.z - w.a.z));
+      }
       for (const w of walkers) {
         w.ph += dt * 0.12;
         const k = Math.sin(w.ph) * w.span, dir = Math.cos(w.ph) >= 0 ? 1 : -1;

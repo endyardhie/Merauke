@@ -18,6 +18,7 @@ import { loadSave, writeSave } from './save.js';
 import { createTraffic } from './traffic.js';
 import { createLife } from './life.js';
 import { pushCircle } from './collision.js';
+import { createAnnouncer } from './announcer.js';
 
 const $ = (s) => document.querySelector(s);
 const bar = $('#loading .bar i'), loadText = $('#loading p');
@@ -94,7 +95,7 @@ hud.setMoney(save.money);
 input.on('time', () => { save.time = tod.current; writeSave(save); });
 const missions = createMissions({ scene, net, hud, audio, save, data, getTime: () => tod.current });
 input.on('interact', () => missions.interact(car));
-const traffic = createTraffic(scene, net, 20);
+const traffic = createTraffic(scene, net);
 const life = createLife(scene, net, data);
 input.on('horn', (on) => audio.horn(on));
 const unlockAudio = () => audio.unlock();
@@ -104,6 +105,13 @@ const landmarkMarkers = [
   ...(data.pois.tuguLibra ? [{ x: data.pois.tuguLibra[0], z: data.pois.tuguLibra[1], kind: 'tugu' }] : []),
 ];
 const markerBuf = [...landmarkMarkers];
+// Suara pemandu: nama jalan baru + sapaan di tempat terkenal.
+const announcer = createAnnouncer([
+  { ...LANDMARKS.masjid, r: 120, text: 'Anda melewati Masjid Raya Al-Aqsha Merauke' },
+  { ...LANDMARKS.mopah, r: 260, text: 'Selamat datang di Bandara Mopah' },
+  { ...LANDMARKS.lampuSatu, r: 260, text: 'Selamat datang di Pantai Lampu Satu' },
+  ...(data.pois.tuguLibra ? [{ x: data.pois.tuguLibra[0], z: data.pois.tuguLibra[1], r: 60, text: 'Ini Tugu Libra, ikon Kota Merauke' }] : []),
+], { gap: 4 });
 input.on('reset', () => {
   const n = net.snap(car.x, car.z);
   if (n) { car.x = n.px; car.z = n.pz; car.heading = n.heading; }
@@ -113,7 +121,9 @@ input.on('reset', () => {
 const startBtn = $('#start');
 loadText.textContent = 'Siap! Tekan Mulai.';
 startBtn.hidden = false; startBtn.focus();
+let started = false;
 startBtn.addEventListener('click', () => {
+  started = true;
   audio.unlock();
   $('#loading').style.display = 'none';
   const hello = 'Selamat datang di Merauke, Pace! Selamat jalan-jalan.';
@@ -185,11 +195,16 @@ renderer.setAnimationLoop((now) => {
   for (let i = 0; i <= traffic.agents.length; i++) {
     const a = traffic.agents[i] || deer;
     if (!a || (a.alive === false)) continue;
-    const p = pushCircle(car.x, car.z, 1.6, a.x, a.z, a === deer ? 0.9 : a.bike ? 1 : 1.8);
+    const p = pushCircle(car.x, car.z, 1.6, a.x, a.z, a === deer ? 0.9 : a.r);
     if (!p.hit) continue;
     const before = Math.abs(car.speed);
     car.x = p.x; car.z = p.z; car.applyHit(p.nx, p.nz);
     if (before > 4) { audio.crash(before / 25); crashed = true; }
+  }
+  for (const w of life.people) { // warga: mobil tertahan, tanpa bunyi tabrakan
+    if (!w.alive) continue;
+    const p = pushCircle(car.x, car.z, 1.6, w.x, w.z, 0.4);
+    if (p.hit) { car.x = p.x; car.z = p.z; car.applyHit(p.nx, p.nz); }
   }
   missions.update(dt, car, crashed);
   traffic.update(dt, car, audio);
@@ -204,6 +219,11 @@ renderer.setAnimationLoop((now) => {
     offRoad = !n || n.dist > n.road.w / 2 + 1;
     const label = tracker.update(net.streetLabel(car.x, car.z), clock);
     if (label) hud.showStreet(label);
+    const say = started && announcer.update(clock, car.x, car.z, tracker.shown);
+    if (say) {
+      if (!say.startsWith('Jalan ')) hud.toast(say, 3);
+      audio.say(say, 1, { interrupt: false });
+    }
   }
   syncCar(carMesh, car, input.state.steer, input.state.brake, dt);
   chase.update(dt, car);

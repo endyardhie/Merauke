@@ -92,11 +92,12 @@ export function createAudio() {
       h.g.gain.setValueAtTime(v, t + 0.35); h.g.gain.linearRampToValueAtTime(0, t + 0.4);
       h.os.forEach((o) => o.stop(t + 0.45));
     },
-    say(text, pitch = 1) {
+    // interrupt=false: pengumuman jalan tidak memotong ucapan penumpang yang sedang berjalan.
+    say(text, pitch = 1, { interrupt = true } = {}) {
       return new Promise(async (resolve) => {
         const ss = globalThis.speechSynthesis;
         const voice = ss && pickVoice(await voices(ss));
-        if (!ss || !voice || muted) return resolve();
+        if (!ss || !voice || muted || (!interrupt && ss.speaking)) return resolve();
         const u = new SpeechSynthesisUtterance(text);
         u.voice = voice; u.lang = voice.lang; u.pitch = pitch; u.rate = 1; u.volume = volume;
         const done = () => { clearTimeout(timer); resolve(); };

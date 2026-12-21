@@ -4,32 +4,13 @@ import { LANDMARKS } from './geo.js';
 import { reward } from './reward.js';
 import { writeSave } from './save.js';
 import { segDist } from './geometry.js';
+import { personMesh } from './parts.js';
+export { personMesh };
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const GREET = { pagi: 'Selamat pagi', senja: 'Selamat sore', malam: 'Selamat malam' };
-const SHIRTS = [0x1e88e5, 0xe53935, 0x43a047, 0xfdd835, 0x8e24aa, 0xfb8c00, 0x00897b];
 
 // Sosok manusia polos: badan + kepala bulat tanpa wajah.
-// Geometri & material dipakai bersama semua sosok, jadi sosok yang dibuang tidak perlu dispose.
-let P = null;
-const parts = () => P ||= {
-  skin: new THREE.MeshLambertMaterial({ color: 0x6b4630 }), pants: new THREE.MeshLambertMaterial({ color: 0x37474f }),
-  shirts: new Map(), body: new THREE.CylinderGeometry(0.28, 0.32, 1.0, 10),
-  legs: new THREE.CylinderGeometry(0.26, 0.24, 0.6, 10), head: new THREE.SphereGeometry(0.24, 14, 10),
-};
-export function personMesh(color = pick(SHIRTS)) {
-  const g = new THREE.Group(), p = parts();
-  if (!p.shirts.has(color)) p.shirts.set(color, new THREE.MeshLambertMaterial({ color }));
-  const body = new THREE.Mesh(p.body, p.shirts.get(color));
-  body.position.y = 1.05;
-  const legs = new THREE.Mesh(p.legs, p.pants);
-  legs.position.y = 0.3;
-  const head = new THREE.Mesh(p.head, p.skin);
-  head.position.y = 1.8;
-  for (const m of [body, legs, head]) { m.castShadow = true; g.add(m); }
-  return g;
-}
-
 function packageMesh() {
   const b = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.9), new THREE.MeshLambertMaterial({ color: 0xb98a55 }));
   b.position.y = 0.35; b.castShadow = true;
