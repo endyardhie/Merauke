@@ -1,7 +1,7 @@
 // Kamera orang ketiga yang mengikuti mobil dengan pegas halus.
 import * as THREE from 'three';
 
-const MODES = [{ dist: 6, height: 2.6 }, { dist: 11, height: 4.5 }];
+const MODES = [{ dist: 7, height: 2.9 }, { dist: 12, height: 4.8 }];
 
 export class ChaseCamera {
   constructor(camera) { this.camera = camera; this.mode = 0; this.look = new THREE.Vector3(); this.tmp = new THREE.Vector3(); this.first = true; }

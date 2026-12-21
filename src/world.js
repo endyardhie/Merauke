@@ -1,6 +1,6 @@
 // Membangun mesh kota dari data/merauke.json.
 import * as THREE from 'three';
-import { ribbon, polygonArea, mulberry32, bbox } from './geometry.js';
+import { ribbon, polygonArea, mulberry32, bbox, wallEdges } from './geometry.js';
 import { scatter } from './scatter.js';
 
 const Y = { beach: 0.04, sea: 0.06, water: 0.08, aero: 0.1, track: 0.12, service: 0.13, minor: 0.14, main: 0.15, mark: 0.17 };
@@ -61,64 +61,101 @@ function dashes(p, len = 3, gap = 6, width = 0.25) {
   return out;
 }
 
+// Tekstur fasad 1 "petak" (lebar BAY m × tinggi 1 lantai): dinding putih (dikali warna verteks) + jendela berbingkai.
+const BAY = 3, FLOOR = 3.5;
+function facadeTextures() {
+  const mk = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 64; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
+  const map = mk((g) => {
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 64);
+    g.fillStyle = '#cfcfcf'; g.fillRect(16, 13, 32, 28);          // bingkai
+    g.fillStyle = '#34414d'; g.fillRect(19, 16, 26, 22);          // kaca
+    g.fillStyle = '#5b6874'; g.fillRect(31, 16, 2, 22); g.fillRect(19, 26, 26, 2); // kusen
+    g.fillStyle = '#b5b5b5'; g.fillRect(14, 41, 36, 3);           // ambang
+  });
+  map.colorSpace = THREE.SRGBColorSpace;
+  const glow = mk((g) => { g.fillStyle = '#000'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#fff'; g.fillRect(19, 16, 12, 10); g.fillRect(33, 16, 12, 10); g.fillRect(19, 28, 12, 10); g.fillRect(33, 28, 12, 10); });
+  return { map, glow };
+}
+
+// Bentuk bintang dari titik tengah: atap limas aman dipasang.
+function starShaped(p, cx, cz) {
+  let sign = 0;
+  for (let i = 0, n = p.length / 2; i < n; i++) {
+    const j = (i + 1) % n, cr = (p[i * 2] - cx) * (p[j * 2 + 1] - cz) - (p[i * 2 + 1] - cz) * (p[j * 2] - cx);
+    if (Math.abs(cr) < 1e-6) continue;
+    if (!sign) sign = Math.sign(cr); else if (Math.sign(cr) !== sign) return false;
+  }
+  return true;
+}
+
 function buildingGeometry(list, rnd) {
-  const pos = [], col = [], nor = [], win = [];
+  const lit = { pos: [], nor: [], col: [], uv: [] }, dark = { pos: [], nor: [], col: [], uv: [] }, plain = { pos: [], nor: [], col: [] };
   const c = new THREE.Color();
-  const push = (arr, ...v) => { for (const x of v) arr.push(x); };
+  const tri = (o, a, b, d, n, k) => { o.pos.push(...a, ...b, ...d); for (let i = 0; i < 3; i++) { o.nor.push(...n); o.col.push(k.r, k.g, k.b); } };
+  // segitiga dengan normal dari geometri, dibalik bila perlu agar menghadap `want` (+1 atas / -1 bawah)
+  const triY = (o, a, b, d, k, want) => {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    if (Math.sign(ny) !== want) { [b, d] = [d, b]; nx = -nx; ny = -ny; nz = -nz; }
+    const l = Math.hypot(nx, ny, nz) || 1; tri(o, a, b, d, [nx / l, ny / l, nz / l], k);
+  };
+  // quad vertikal a→b dari y0 ke y1, menghadap normal (nx, nz)
+  const quad = (o, ax, az, bx, bz, y0, y1, nx, nz, k, uv) => {
+    o.pos.push(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y0, az, bx, y1, bz, ax, y1, az);
+    for (let i = 0; i < 6; i++) { o.nor.push(nx, 0, nz); o.col.push(k.r, k.g, k.b); }
+    if (uv) { const [u, v] = uv; o.uv.push(0, 0, u, 0, u, v, 0, 0, u, v, 0, v); }
+  };
   for (const b of list) {
     const p = b.p, n = p.length / 2, h = b.h;
-    // orientasi: dinding menghadap keluar
-    let s = 0; for (let i = 0, j = n - 1; i < n; j = i++) s += (p[j * 2] - p[i * 2]) * (p[j * 2 + 1] + p[i * 2 + 1]);
-    const ccw = s > 0;
-    const wall = c.setHex(WALLS[Math.floor(rnd() * WALLS.length)]).clone();
-    const shade = 0.88 + rnd() * 0.12; wall.multiplyScalar(shade);
-    const roof = c.setHex(ROOFS[Math.floor(rnd() * ROOFS.length)]).clone();
-    const lit = rnd() < 0.55;
-    for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n;
-      let ax = p[i * 2], az = p[i * 2 + 1], bx = p[j * 2], bz = p[j * 2 + 1];
-      if (!ccw) [ax, az, bx, bz] = [bx, bz, ax, az];
-      const ex = bx - ax, ez = bz - az, L = Math.hypot(ex, ez) || 1;
-      const nx = ez / L, nz = -ex / L; // keluar untuk urutan berlawanan jarum jam di layar
-      push(pos, ax, 0, az, bx, 0, bz, bx, h, bz, ax, 0, az, bx, h, bz, ax, h, az);
-      for (let k = 0; k < 6; k++) { push(nor, nx, 0, nz); push(col, wall.r, wall.g, wall.b); }
-      if (lit && L > 4) {
-        const ox = nx * 0.06, oz = nz * 0.06, m = Math.min(1.2, L * 0.15);
-        const sx = ax + ex / L * m + ox, sz = az + ez / L * m + oz, tx = bx - ex / L * m + ox, tz = bz - ez / L * m + oz;
-        for (let f = 0; f * 3.5 + 2.2 < h; f++) {
-          const y0 = f * 3.5 + 1.1, y1 = y0 + 1.1;
-          push(win, sx, y0, sz, tx, y0, tz, tx, y1, tz, sx, y0, sz, tx, y1, tz, sx, y1, sz);
-        }
-      }
+    if (n < 3) continue;
+    const area = polygonArea(p);
+    let cx = 0, cz = 0; for (let i = 0; i < n; i++) { cx += p[i * 2] / n; cz += p[i * 2 + 1] / n; }
+    const wall = c.setHex(WALLS[Math.floor(rnd() * WALLS.length)]).clone().multiplyScalar(0.88 + rnd() * 0.12);
+    const plinth = wall.clone().multiplyScalar(0.55), inner = wall.clone().multiplyScalar(0.7);
+    const house = area < 260 && starShaped(p, cx, cz);
+    const roof = house ? c.setHex(ROOFS[Math.floor(rnd() * ROOFS.length)]).clone() : c.setHex(0x9b9b95).clone().multiplyScalar(0.9 + rnd() * 0.15);
+    const out = rnd() < 0.55 ? lit : dark;
+    const top = house ? h : h + 0.6; // bangunan beratap datar: dinding pembatas 0,6 m
+    const floors = Math.max(1, Math.round(h / FLOOR)), edges = wallEdges(p);
+    let door = null, longest = 0;
+    for (const e of edges) { const L = Math.hypot(e[2] - e[0], e[3] - e[1]); if (L > longest) { longest = L; door = e; } }
+    for (const [ax, az, bx, bz, nx, nz] of edges) {
+      const L = Math.hypot(bx - ax, bz - az);
+      quad(out, ax, az, bx, bz, 0, top, nx, nz, wall, [Math.max(1, Math.round(L / BAY)), floors * top / h]);
+      quad(plain, ax + nx * 0.03, az + nz * 0.03, bx + nx * 0.03, bz + nz * 0.03, 0, 0.45, nx, nz, plinth);
+      if (!house) quad(plain, bx, bz, ax, az, h, top, -nx, -nz, inner); // sisi dalam pembatas atap
     }
-    // atap: limas untuk bangunan kecil 4 sisi, datar untuk lainnya
-    if (n === 4 && polygonArea(p) < 200) {
-      let cx = 0, cz = 0; for (let i = 0; i < 4; i++) { cx += p[i * 2] / 4; cz += p[i * 2 + 1] / 4; }
-      const top = h + 1.6;
-      for (let i = 0; i < 4; i++) {
-        const j = (i + 1) % 4;
-        let ax = p[i * 2], az = p[i * 2 + 1], bx = p[j * 2], bz = p[j * 2 + 1];
-        if (!ccw) [ax, az, bx, bz] = [bx, bz, ax, az];
-        // normal = u × v dengan u = b−a (datar), v = puncak−a; balik urutan bila menghadap bawah
-        const ux = bx - ax, uz = bz - az, vx = cx - ax, vy = top - h, vz = cz - az;
-        let nx = -uz * vy, ny = uz * vx - ux * vz, nz = ux * vy;
-        if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; push(pos, ax, h, az, cx, top, cz, bx, h, bz); }
-        else push(pos, ax, h, az, bx, h, bz, cx, top, cz);
-        const l = Math.hypot(nx, ny, nz) || 1;
-        for (let k = 0; k < 3; k++) { push(nor, nx / l, ny / l, nz / l); push(col, roof.r, roof.g, roof.b); }
+    if (door && longest >= 3 && area < 400) {
+      const [ax, az, bx, bz, nx, nz] = door, L = longest, ux = (bx - ax) / L, uz = (bz - az) / L, mx = (ax + bx) / 2 + nx * 0.05, mz = (az + bz) / 2 + nz * 0.05;
+      quad(plain, mx - ux * 0.5, mz - uz * 0.5, mx + ux * 0.5, mz + uz * 0.5, 0.05, 2.15, nx, nz, c.setHex(0x6d4c33).clone());
+    }
+    if (house) {
+      let rmax = 0; for (let i = 0; i < n; i++) rmax = Math.max(rmax, Math.hypot(p[i * 2] - cx, p[i * 2 + 1] - cz));
+      const peak = [cx, h + Math.min(3.2, Math.max(1.3, rmax * 0.45)), cz], under = roof.clone().multiplyScalar(0.6);
+      for (const [ax, az, bx, bz] of edges) {
+        const ea = 0.55 / (Math.hypot(ax - cx, az - cz) || 1), eb = 0.55 / (Math.hypot(bx - cx, bz - cz) || 1); // tritisan
+        const A = [ax + (ax - cx) * ea, h - 0.15, az + (az - cz) * ea], B = [bx + (bx - cx) * eb, h - 0.15, bz + (bz - cz) * eb];
+        triY(plain, A, B, peak, roof, 1);
+        triY(plain, [ax, h, az], [bx, h, bz], B, under, -1); triY(plain, [ax, h, az], B, A, under, -1); // bawah tritisan
       }
     } else {
       const f = fillPoly(p, h);
-      for (const k of f.indices) { push(pos, f.positions[k * 3], h, f.positions[k * 3 + 2]); push(nor, 0, 1, 0); push(col, roof.r, roof.g, roof.b); }
+      for (let i = 0; i < f.indices.length; i += 3) {
+        const v = (k) => [f.positions[f.indices[k] * 3], h, f.positions[f.indices[k] * 3 + 2]];
+        triY(plain, v(i), v(i + 1), v(i + 2), roof, 1);
+      }
     }
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  let w = null;
-  if (win.length) { w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.Float32BufferAttribute(win, 3)); w.computeVertexNormals(); }
-  return [g, w];
+  const geo = (o) => {
+    if (!o.pos.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(o.nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(o.col, 3));
+    if (o.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(o.uv, 2));
+    return g;
+  };
+  return { lit: geo(lit), dark: geo(dark), plain: geo(plain) };
 }
 
 // InstancedMesh dipecah per sel supaya yang di luar layar tidak digambar.
@@ -184,12 +221,16 @@ export function buildWorld(data, scene, clear = []) {
     const [a, c] = bbox(b.p); const k = Math.floor(a / 1000) + ',' + Math.floor(c / 1000);
     if (!cells.has(k)) cells.set(k, []); cells.get(k).push(b);
   }
-  const bMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const winMat = new THREE.MeshLambertMaterial({ color: 0x34404c, emissive: 0xffd58a, emissiveIntensity: 0 });
+  const tex = facadeTextures();
+  const plainMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const darkMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex.map });
+  const winMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex.map, emissive: 0xffd58a, emissiveMap: tex.glow, emissiveIntensity: 0 });
   for (const list of cells.values()) {
-    const [g, w] = buildingGeometry(list, rnd);
-    const m = new THREE.Mesh(g, bMat); m.castShadow = true; m.receiveShadow = true; root.add(m);
-    if (w) root.add(new THREE.Mesh(w, winMat));
+    const g = buildingGeometry(list, rnd);
+    for (const [geo, mat] of [[g.lit, winMat], [g.dark, darkMat], [g.plain, plainMat]]) {
+      if (!geo) continue;
+      const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; root.add(m);
+    }
   }
 
   // Pohon, kelapa, musamus.
@@ -221,5 +262,6 @@ export function buildWorld(data, scene, clear = []) {
     }
   }
 
-  return { root, colliderPolys: data.buildings.map((b) => b.p), nightMaterials: [winMat], lampPositions };
+  // Laut ikut jadi penghalang: mobil berhenti di garis pantai.
+  return { root, colliderPolys: [...data.buildings.map((b) => b.p), ...(data.sea || []).map((s) => s.p)], nightMaterials: [winMat], lampPositions };
 }

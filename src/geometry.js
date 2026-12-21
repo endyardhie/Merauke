@@ -85,3 +85,18 @@ export function bbox(p) {
   for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); b = Math.min(b, p[i + 1]); c = Math.max(c, p[i]); d = Math.max(d, p[i + 1]); }
   return [a, b, c, d];
 }
+
+// Sisi-sisi dinding [ax, az, bx, bz, nx, nz] yang urutannya membuat segitiga (a, b, b+tinggi)
+// menghadap KELUAR, dengan normal (nx, nz) keluar. Tidak bergantung arah putaran poligon.
+export function wallEdges(p) {
+  const n = p.length / 2, out = [];
+  let s = 0; for (let i = 0, j = n - 1; i < n; j = i++) s += (p[j * 2] - p[i * 2]) * (p[j * 2 + 1] + p[i * 2 + 1]);
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    let ax = p[i * 2], az = p[i * 2 + 1], bx = p[j * 2], bz = p[j * 2 + 1];
+    if (s > 0) [ax, az, bx, bz] = [bx, bz, ax, az];
+    const ex = bx - ax, ez = bz - az, L = Math.hypot(ex, ez) || 1;
+    out.push([ax, az, bx, bz, -ez / L, ex / L]);
+  }
+  return out;
+}

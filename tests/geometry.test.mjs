@@ -24,3 +24,15 @@ test('pointInPolygon', () => {
 });
 test('polygonArea', () => assert.equal(polygonArea([0, 0, 2, 0, 2, 2, 0, 2]), 4));
 test('distToPolyline', () => assert.equal(distToPolyline(5, 3, [0, 0, 10, 0]), 3));
+import { wallEdges } from '../src/geometry.js';
+test('wallEdges orients every wall so triangle (a,b,b+h) faces outward', () => {
+  for (const p of [[0, 0, 10, 0, 10, 10, 0, 10], [0, 0, 0, 10, 10, 10, 10, 0]]) {
+    for (const [ax, az, bx, bz, nx, nz] of wallEdges(p)) {
+      const ex = bx - ax, ez = bz - az, h = 3;
+      const gx = -ez * h, gz = ex * h; // (b-a) × (bh-a)
+      const mx = (ax + bx) / 2 - 5, mz = (az + bz) / 2 - 5;
+      assert.ok(gx * mx + gz * mz > 0, 'geometric normal outward');
+      assert.ok(nx * mx + nz * mz > 0, 'shading normal outward');
+    }
+  }
+});
