@@ -46,6 +46,7 @@ export function createTimeOfDay(scene, sun, hemi, refs) {
   poles.computeBoundingSphere(); bulbs.computeBoundingSphere();
   scene.add(poles, bulbs);
   const lamps = Array.from({ length: 6 }, () => { const l = new THREE.PointLight(0xffc98a, 0, 28, 1.6); scene.add(l); return l; });
+  const lampAt = [Infinity, Infinity];
   let lampTimer = 0;
 
   let name = 'pagi', from = toState(PRESETS.pagi), to = from, cur = toState(PRESETS.pagi), t = 1;
@@ -94,8 +95,8 @@ export function createTimeOfDay(scene, sun, hemi, refs) {
       sky.position.copy(camera.position);
       disc.position.copy(camera.position).addScaledVector(cur.dir, 800);
       disc.lookAt(camera.position);
-      if (cur.night > 0 && (lampTimer -= dt) <= 0 && n) {
-        lampTimer = 0.5;
+      if (cur.night > 0 && (lampTimer -= dt) <= 0 && n && Math.hypot(fx - lampAt[0], fz - lampAt[1]) > 15) {
+        lampTimer = 0.5; lampAt[0] = fx; lampAt[1] = fz;
         const near = lampPositions.map((p, i) => [Math.hypot(p[0] - fx, p[1] - fz), i]).sort((a, b) => a[0] - b[0]).slice(0, lamps.length);
         near.forEach(([, i], k) => lamps[k].position.set(lampPositions[i][0], 6.8, lampPositions[i][1]));
       }

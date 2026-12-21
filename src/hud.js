@@ -10,11 +10,16 @@ export function createHud(root = document.getElementById('hud')) {
   const dialog = el('div', 'dialog', root);
   const paused = el('div', 'paused', root, '<b>Jeda</b>');
   const timers = {};
-  const flash = (e, sec, key) => { e.classList.add('show'); clearTimeout(timers[key]); timers[key] = setTimeout(() => e.classList.remove('show'), sec * 1000); };
+  const flash = (e, sec, key, cls = 'show') => { e.classList.add(cls); clearTimeout(timers[key]); timers[key] = setTimeout(() => e.classList.remove(cls), sec * 1000); };
   let lastKmh = -1;
   return {
     setSpeed(kmh) { const v = Math.round(Math.abs(kmh)); if (v !== lastKmh) { speed.firstChild.textContent = v; lastKmh = v; } },
-    showStreet(name) { street.textContent = name; street.classList.remove('show'); void street.offsetWidth; flash(street, 3, 'street'); },
+    // Papan selalu tampil; saat berganti nama, membesar sebentar agar terlihat.
+    showStreet(name) {
+      street.textContent = name; street.classList.add('show');
+      street.classList.toggle('dim', /^(dekat |Jalan tanpa|Di luar)/.test(name));
+      street.classList.remove('big'); void street.offsetWidth; flash(street, 2.5, 'street', 'big');
+    },
     setMoney(rp) { money.textContent = 'Rp ' + Math.round(rp).toLocaleString('id-ID'); },
     setMission(text) { mission.textContent = text || ''; mission.classList.toggle('show', !!text); },
     toast(text, sec = 3) { toast.textContent = text; flash(toast, sec, 'toast'); },

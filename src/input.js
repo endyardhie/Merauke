@@ -18,7 +18,7 @@ export function createInput(root = window) {
   };
   root.addEventListener('keydown', (e) => {
     const n = KEYS[e.code] || ACTIONS[e.code];
-    if (!n) return;
+    if (!n || (e.target?.tagName === 'INPUT' && e.code !== 'Escape' && e.code !== 'KeyP')) return; // slider volume tetap bisa digeser
     e.preventDefault();
     if (e.repeat && !KEYS[e.code]) return;
     press(n, true);

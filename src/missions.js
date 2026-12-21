@@ -10,14 +10,21 @@ const GREET = { pagi: 'Selamat pagi', senja: 'Selamat sore', malam: 'Selamat mal
 const SHIRTS = [0x1e88e5, 0xe53935, 0x43a047, 0xfdd835, 0x8e24aa, 0xfb8c00, 0x00897b];
 
 // Sosok manusia polos: badan + kepala bulat tanpa wajah.
+// Geometri & material dipakai bersama semua sosok, jadi sosok yang dibuang tidak perlu dispose.
+let P = null;
+const parts = () => P ||= {
+  skin: new THREE.MeshLambertMaterial({ color: 0x6b4630 }), pants: new THREE.MeshLambertMaterial({ color: 0x37474f }),
+  shirts: new Map(), body: new THREE.CylinderGeometry(0.28, 0.32, 1.0, 10),
+  legs: new THREE.CylinderGeometry(0.26, 0.24, 0.6, 10), head: new THREE.SphereGeometry(0.24, 14, 10),
+};
 export function personMesh(color = pick(SHIRTS)) {
-  const g = new THREE.Group();
-  const skin = new THREE.MeshLambertMaterial({ color: 0x6b4630 });
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 1.0, 10), new THREE.MeshLambertMaterial({ color }));
+  const g = new THREE.Group(), p = parts();
+  if (!p.shirts.has(color)) p.shirts.set(color, new THREE.MeshLambertMaterial({ color }));
+  const body = new THREE.Mesh(p.body, p.shirts.get(color));
   body.position.y = 1.05;
-  const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.24, 0.6, 10), new THREE.MeshLambertMaterial({ color: 0x37474f }));
+  const legs = new THREE.Mesh(p.legs, p.pants);
   legs.position.y = 0.3;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), skin);
+  const head = new THREE.Mesh(p.head, p.skin);
   head.position.y = 1.8;
   for (const m of [body, legs, head]) { m.castShadow = true; g.add(m); }
   return g;
@@ -71,7 +78,13 @@ export function createMissions({ scene, net, hud, audio, save, data, getTime }) 
   const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.8, 2.2, 3), new THREE.MeshLambertMaterial({ color: 0x1e88e5, emissive: 0x0d47a1, emissiveIntensity: 0.6 }));
   arrow.geometry.rotateX(-Math.PI / 2); arrow.scale.y = 0.35; arrow.visible = false; scene.add(arrow);
 
-  let active = null, offer = null, offerTimer = 0, cancelArmed = 0, rerouteTimer = 0, pitch = 1;
+  const markerList = [], pickupMarks = spots.map((s) => ({ x: s.x, z: s.z, kind: 'pickup' })), targetMark = { x: 0, z: 0, kind: 'target' };
+  const refreshMarkers = () => {
+    markerList.length = 0;
+    if (active) { targetMark.x = active.to.x; targetMark.z = active.to.z; markerList.push(targetMark); return; }
+    spots.forEach((s, i) => { if (s.cooldown <= 0) markerList.push(pickupMarks[i]); });
+  };
+  let active = null, offer = null, rerouteCooldown = 0, offerTimer = 0, cancelArmed = 0, rerouteTimer = 0, pitch = 1;
 
   const speak = (text) => { hud.showDialog('Penumpang', text, 5); audio.say(text, pitch); };
   const finish = (car) => {
@@ -94,10 +107,8 @@ export function createMissions({ scene, net, hud, audio, save, data, getTime }) 
   return {
     get active() { return active; },
     get route() { return active?.route || null; },
-    markers() {
-      if (active) return [{ x: active.to.x, z: active.to.z, kind: 'target' }];
-      return spots.filter((s) => s.cooldown <= 0).map((s) => ({ x: s.x, z: s.z, kind: 'pickup' }));
-    },
+    // Diisi ulang di update(); array yang sama dipakai tiap frame.
+    markers() { return markerList; },
     interact(car) {
       if (active) {
         if (cancelArmed > 0) { active.from.cooldown = 5; active.from.fig.visible = false; active = null; target.visible = false; arrow.visible = false; hud.setMission(null); hud.toast('Misi dibatalkan', 2); cancelArmed = 0; }
@@ -117,6 +128,8 @@ export function createMissions({ scene, net, hud, audio, save, data, getTime }) 
     },
     update(dt, car, hit) {
       cancelArmed = Math.max(0, cancelArmed - dt);
+      rerouteCooldown -= dt;
+      refreshMarkers();
       for (const s of spots) {
         if (s.cooldown > 0 && (s.cooldown -= dt) <= 0) s.fig.visible = true;
         s.g.visible = !active && s.cooldown <= 0;
@@ -125,7 +138,7 @@ export function createMissions({ scene, net, hud, audio, save, data, getTime }) 
       if (!active) {
         offer = null;
         for (const s of spots) {
-          if (s.cooldown > 0 || Math.hypot(car.x - s.x, car.z - s.z) > 12) continue;
+          if (s.cooldown > 0 || Math.hypot(car.x - s.x, car.z - s.z) > 12) { s.lastOffer = null; continue; } // tujuan baru tiap kunjungan
           if (Math.abs(car.speed) < 3) {
             const options = places.filter((p) => p !== s && Math.hypot(p.x - s.x, p.z - s.z) >= 1000);
             if (!options.length) break;
@@ -143,7 +156,7 @@ export function createMissions({ scene, net, hud, audio, save, data, getTime }) 
         rerouteTimer = 1;
         const r = active.route; let off = Infinity;
         for (let i = 1; i < r.length; i++) off = Math.min(off, segDist(car.x, car.z, r[i - 1][0], r[i - 1][1], r[i][0], r[i][1]));
-        if (off > 40) active.route = net.route(car.x, car.z, active.to.x, active.to.z);
+        if (off > 40 && rerouteCooldown <= 0) { rerouteCooldown = 4; active.route = net.route(car.x, car.z, active.to.x, active.to.z); }
         hud.setMission(`${active.kind === 'paket' ? 'Antar paket' : 'Antar penumpang'} ke ${active.to.name} — ${fmtKm(d)}`);
       }
       if (!active.near && d < 200 && active.kind === 'penumpang') { active.near = true; speak(pick([`Sudah dekat, ya. ${active.to.name} di depan.`, `Nah, itu ${active.to.name} sudah kelihatan.`])); }

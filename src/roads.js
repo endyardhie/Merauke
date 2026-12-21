@@ -56,6 +56,17 @@ export class RoadNet {
     }
   }
 
+  // Label papan jalan yang selalu tampil: nama jalan, "dekat <nama>" (≤200 m), atau keterangan umum.
+  streetLabel(x, z) {
+    const short = (n) => n.replace(/^Jalan /, 'Jl. ');
+    const on = this.nearest(x, z, 15);
+    const here = on && on.dist <= on.road.w / 2 + 2 ? on : null;
+    if (here?.road.n) return short(here.road.n);
+    const named = this.nearest(x, z, 200, (r) => !!r.n);
+    if (named) return 'dekat ' + short(named.road.n);
+    return here ? 'Jalan tanpa nama' : 'Di luar jalan';
+  }
+
   // Titik reset/spawn: jalan biasa di jaringan utama terdekat; bila tak ada, jalan apa pun.
   snap(x, z) {
     const ok = (r) => !/^(service|track)$/.test(r.t) && this.nodes.get(key(r.p[0], r.p[1]))?.comp === this.mainComp;
@@ -77,7 +88,7 @@ export class RoadNet {
   // Rute dari proyeksi A ke proyeksi B; bila B tak terhubung, berakhir di simpul terdekat B yang terjangkau.
   route(ax, az, bx, bz) {
     const onMain = (r) => this.nodes.get(key(r.p[0], r.p[1]))?.comp === this.mainComp;
-    const s = this.nearest(ax, az, 3000, onMain), g = this.nearest(bx, bz, 3000, onMain);
+    const s = this.nearest(ax, az, 300, onMain) || this.nearest(ax, az, 3000, onMain), g = this.nearest(bx, bz, 300, onMain) || this.nearest(bx, bz, 3000, onMain);
     if (!s || !g) return [[ax, az], [bx, bz]];
     const S = [s.px, s.pz], G = [g.px, g.pz];
     if (s.seg === g.seg) return [S, G];

@@ -92,12 +92,9 @@ export function createTraffic(scene, net, count = 20) {
         if (Math.hypot(ag.x - car.x, ag.z - car.z) > 450) { ag.alive = false; ag.m.visible = false; continue; }
         // rem bila ada kendaraan/pemain di depan dalam 12 m
         const fx = -Math.sin(ag.h), fz = -Math.cos(ag.h);
-        let blockedBy = null;
-        for (const o of [car, ...agents]) {
-          if (o === ag || (o.alive === false)) continue;
-          const dx = o.x - ag.x, dz = o.z - ag.z, ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
-          if (ahead > 0 && ahead < 12 && side < 2.6) { blockedBy = o; break; }
-        }
+        const inFront = (o) => { const dx = o.x - ag.x, dz = o.z - ag.z, ahead = dx * fx + dz * fz; return ahead > 0 && ahead < 12 && Math.abs(dx * fz - dz * fx) < 2.6; };
+        let blockedBy = inFront(car) ? car : null;
+        for (let j = 0; !blockedBy && j < agents.length; j++) { const o = agents[j]; if (o !== ag && o.alive && inFront(o)) blockedBy = o; }
         const target = blockedBy ? 0 : ag.cruise;
         ag.v += Math.max(-10 * dt, Math.min(3 * dt, target - ag.v));
         ag.blocked = blockedBy === car ? ag.blocked + dt : 0;

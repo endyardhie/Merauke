@@ -25,3 +25,15 @@ test('snap finds a road even 1.5 km away, on the main network, not a service roa
   const n = n2.snap(1600, 0);
   assert.equal(n.road.n, 'Jl. Satu');
 });
+test('streetLabel: named road, near a named road, or none', () => {
+  assert.equal(net.streetLabel(50, 2), 'Jl. Satu');
+  const n2 = new RoadNet([
+    { id: 1, t: 'residential', n: 'Jalan Raya Mandala', w: 6, p: [0, 0, 100, 0] },
+    { id: 2, t: 'service', n: null, w: 4, p: [50, 60, 50, 120] },
+    { id: 3, t: 'track', n: null, w: 3, p: [0, 900, 100, 900] },
+  ]);
+  assert.equal(n2.streetLabel(50, 2), 'Jl. Raya Mandala');
+  assert.equal(n2.streetLabel(50, 100), 'dekat Jl. Raya Mandala');
+  assert.equal(n2.streetLabel(50, 900), 'Jalan tanpa nama');
+  assert.equal(n2.streetLabel(50, 600), 'Di luar jalan');
+});

@@ -8,7 +8,7 @@ Game menyetir santai di peta asli Kota Merauke, Papua Selatan. Main langsung di 
 
 - **Peta asli 6×6 km** dari OpenStreetMap: jalan, ±11 ribu bangunan, laut, pantai, Bandara Mopah.
 - **Landmark**: Masjid Raya Al-Aqsha, Tugu Libra, Bandara Mopah, mercusuar Pantai Lampu Satu.
-- **Jalan-jalan bebas**: nama jalan muncul seperti papan hijau saat Anda masuk jalan baru.
+- **Jalan-jalan bebas**: papan hijau nama jalan selalu tampil (membesar sebentar saat berganti jalan; di luar jalan bernama tertulis "dekat Jl. …").
 - **Misi opsional**: antar penumpang atau paket. Berhenti dekat pilar kuning, lalu tekan **E**. Ikuti garis biru di minimap dan panah di atas mobil.
 - **Waktu**: pagi cerah, senja di pesisir, dan malam dengan lampu jalan serta lampu mobil.
 - **Lalu lintas** mobil dan motor di lajur kiri, rusa yang kadang menyeberang di pinggiran kota, dan pejalan kaki di sekitar landmark.

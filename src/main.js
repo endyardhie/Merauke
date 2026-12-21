@@ -56,7 +56,13 @@ scene.add(hemi, sun, sun.target);
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 
-const data = await loadData();
+let data;
+try { data = await loadData(); }
+catch (err) {
+  loadText.textContent = 'Gagal memuat peta. Periksa koneksi internet lalu muat ulang halaman.';
+  bar.style.background = '#c62828'; bar.style.width = '100%';
+  throw err;
+}
 progress(0.75, 'Membangun kota…');
 await new Promise((r) => setTimeout(r));
 const net = new RoadNet(data.roads);
@@ -97,6 +103,7 @@ const landmarkMarkers = [
   { ...LANDMARKS.masjid, kind: 'masjid' }, { ...LANDMARKS.mopah, kind: 'mopah' }, { ...LANDMARKS.lampuSatu, kind: 'lampuSatu' },
   ...(data.pois.tuguLibra ? [{ x: data.pois.tuguLibra[0], z: data.pois.tuguLibra[1], kind: 'tugu' }] : []),
 ];
+const markerBuf = [...landmarkMarkers];
 input.on('reset', () => {
   const n = net.snap(car.x, car.z);
   if (n) { car.x = n.px; car.z = n.pz; car.heading = n.heading; }
@@ -174,10 +181,11 @@ renderer.setAnimationLoop((now) => {
   car.step(dt, input.state, offRoad, resolveBuildings);
   if (crashSpeed) { audio.crash(crashSpeed / 20); crashed = true; crashSpeed = 0; }
   // kendaraan NPC dan rusa: dorong mobil pemain keluar (lingkaran)
-  const others = traffic.agents.filter((a) => a.alive).map((a) => [a.x, a.z, a.bike ? 1 : 1.8]);
-  if (life.deer) others.push([life.deer.x, life.deer.z, 0.9]);
-  for (const [ox, oz, r] of others) {
-    const p = pushCircle(car.x, car.z, 1.6, ox, oz, r);
+  const deer = life.deer;
+  for (let i = 0; i <= traffic.agents.length; i++) {
+    const a = traffic.agents[i] || deer;
+    if (!a || (a.alive === false)) continue;
+    const p = pushCircle(car.x, car.z, 1.6, a.x, a.z, a === deer ? 0.9 : a.bike ? 1 : 1.8);
     if (!p.hit) continue;
     const before = Math.abs(car.speed);
     car.x = p.x; car.z = p.z; car.applyHit(p.nx, p.nz);
@@ -194,13 +202,15 @@ renderer.setAnimationLoop((now) => {
     roadCheck = 0.2;
     const n = net.nearest(car.x, car.z, 15);
     offRoad = !n || n.dist > n.road.w / 2 + 1;
-    const name = tracker.update(n?.road.n ?? null, clock);
-    if (name) hud.showStreet(name.replace(/^Jalan /, 'Jl. '));
+    const label = tracker.update(net.streetLabel(car.x, car.z), clock);
+    if (label) hud.showStreet(label);
   }
   syncCar(carMesh, car, input.state.steer, input.state.brake, dt);
   chase.update(dt, car);
   hud.setSpeed(car.speed * 3.6);
-  minimap.draw(car, missions.route, [...landmarkMarkers, ...missions.markers()]);
+  markerBuf.length = landmarkMarkers.length;
+  markerBuf.push(...missions.markers());
+  minimap.draw(car, missions.route, markerBuf);
   tod.update(dt, car.x, car.z);
   landmarks.update(dt, tod.nightLevel);
   renderer.render(scene, camera);
