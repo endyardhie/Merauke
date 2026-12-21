@@ -1,67 +1,153 @@
-# Pace Gas! — Jelajah Keliling Merauke
+<div align="center">
 
-Game menyetir santai di peta asli Kota Merauke, Papua Selatan. Main langsung di browser, tanpa instal.
+# 🚗💨 Pace Gas!
+### Jelajah Keliling Merauke
 
-![Poster](assets/poster.jpg)
+**Nyetir santai keliling Kota Merauke, langsung dari browser.**
+Tanpa instal, tanpa daftar, tanpa buru-buru.
 
-## Fitur
+### 👉 [**Main Sekarang**](https://endyardhie.github.io/Merauke/) 👈
 
-- **Peta asli 6×6 km** dari OpenStreetMap: jalan, ±11 ribu bangunan, laut, pantai, Bandara Mopah.
-- **Landmark**: Masjid Raya Al-Aqsha, Tugu Libra, Bandara Mopah, mercusuar Pantai Lampu Satu.
-- **Jalan-jalan bebas**: papan hijau nama jalan selalu tampil (membesar sebentar saat berganti jalan; di luar jalan bernama tertulis "dekat Jl. …").
-- **Misi opsional**: antar penumpang atau paket. Berhenti dekat pilar kuning, lalu tekan **E**. Ikuti garis biru di minimap dan panah di atas mobil.
-- **Waktu**: pagi cerah, senja di pesisir, dan malam dengan lampu jalan serta lampu mobil.
-- **Lalu lintas** mobil dan motor di lajur kiri, rusa yang kadang menyeberang di pinggiran kota, dan pejalan kaki di sekitar landmark.
-- **Tanpa musik**, hanya efek suara: mesin, klakson, angin, bel, dan suara penumpang (TTS bahasa Indonesia, bila browser punya suaranya).
-- Progres (uang, jumlah antaran, waktu, suara) tersimpan di browser.
+![Poster Pace Gas! Jelajah Keliling Merauke](assets/poster.jpg)
 
-## Kontrol
+</div>
+
+---
+
+## 🌅 Dari Sabang sampai… sini!
+
+Semua orang hafal ungkapan *"dari Sabang sampai Merauke"*. Tapi berapa banyak yang pernah benar-benar jalan-jalan di Merauke?
+
+**Pace Gas!** mengajak Anda ke ujung timur Indonesia: kota di tanah Papua Selatan yang dijuluki *Bumi Animha*. Jalannya lebar-lebar dan lurus, langitnya biru luas, dan sore harinya ditutup senja pesisir yang bikin betah.
+
+Ambil kunci mobil, injak gas pelan-pelan, lalu nikmati kotanya. 🌴
+
+---
+
+## 🗺️ Petanya Asli, Bukan Karangan
+
+Jalan dan bangunan di game ini diambil dari **peta Merauke yang sebenarnya**, sekitar **6 × 6 kilometer** dari pusat kota. Ada ribuan jalan dan lebih dari 11 ribu bangunan.
+
+Kalau Anda orang Merauke, coba cari jalan rumah sendiri. Siapa tahu ketemu. 🏠
+
+Di layar selalu ada **papan hijau nama jalan**, jadi Anda tidak akan bingung sedang lewat di mana. Lewat Jl. Raya Mandala, Jl. Ahmad Yani, Jl. TMP Trikora… semuanya tertulis.
+
+---
+
+## 📍 Tempat-Tempat yang Wajib Disinggahi
+
+### 🕌 Masjid Raya Al-Aqsha
+Mobil Anda mulai di jalan depan masjid ini. Kubahnya besar, menaranya menjulang, dan warnanya hangat. Pusat kota terasa berdenyut dari sini. Di game, masjid ini dibuat lebih detail daripada bangunan lain, karena memang pantas jadi titik awal perjalanan.
+
+### 🗼 Tugu Libra
+Tak jauh dari masjid, berdiri tugu di tengah bundaran yang dikelilingi taman hijau. Penanda kota yang sering jadi patokan orang: *"belok di Tugu Libra, terus lurus…"*
+
+### ✈️ Bandara Mopah
+Gerbang udara Merauke. Pintu pertama bagi para perantau yang pulang dan tamu yang baru datang. Kunjungi terminalnya yang beratap biru melengkung, menara pengawasnya, dan landasan pacu yang panjang membentang.
+
+### 🌊 Pantai Lampu Satu
+Tempat favorit untuk menutup hari. Di tepi pasir berdiri **mercusuar merah-putih** yang lampunya berputar saat malam. Coba datang waktu **senja**, parkir menghadap laut, lalu diam sebentar. Itu momen terbaik di game ini. 🌇
+
+---
+
+## 🦌 Merauke yang Hidup
+
+Kota ini tidak sepi. Sambil menyetir, Anda akan bertemu:
+
+- 🚙🏍️ **Mobil dan motor** yang lalu-lalang di lajur kiri. Kadang mereka membunyikan klakson kalau Anda menghalangi jalan.
+- 🦌 **Rusa** yang tiba-tiba menyeberang di pinggiran kota. Merauke memang dikenal sebagai kota rusa, jadi pelan-pelan saja, ya!
+- 🟫 **Musamus**, rumah rayap raksasa khas Merauke yang berdiri di padang-padang pinggir kota.
+- 🌴 **Pohon kelapa** di sepanjang pesisir dan pepohonan rindang di tepi jalan.
+- 🚶 **Warga** yang berjalan santai di sekitar masjid, tugu, bandara, dan pantai.
+
+> 🙏 Sosok manusia dan hewan di game ini sengaja dibuat **tanpa wajah** (polos, tanpa mata, hidung, dan mulut).
+
+---
+
+## 🕰️ Pagi, Senja, atau Malam?
+
+Tekan satu tombol untuk mengganti suasana:
+
+| | Suasana | Rasanya |
+|:---:|---|---|
+| ☀️ | **Pagi cerah** | Langit biru, matahari terang, enak buat keliling kota |
+| 🌇 | **Senja di pesisir** | Langit jingga keemasan khas pesisir selatan Papua |
+| 🌙 | **Malam** | Lampu jalan menyala, jendela rumah berpendar, lampu mobil menerangi aspal |
+
+---
+
+## 🧳 Mau Sedikit Kerjaan? Boleh. Tidak? Juga Boleh.
+
+Game ini **tidak memaksa** Anda melakukan apa-apa. Jalan-jalan saja sudah cukup.
+
+Tapi kalau ingin sambil "narik", carilah **pilar cahaya kuning** di tepi jalan. Di sana ada penumpang atau paket yang menunggu:
+
+1. 🛑 Berhenti di dekat pilar, lalu terima tawarannya.
+2. 🧭 Ikuti **garis biru** di peta kecil dan **panah biru** di atas mobil.
+3. 🎯 Sampai di tujuan, berhenti di pilar oranye.
+4. 💰 Terima upah, plus bintang ⭐ kalau Anda menyetir dengan mulus.
+
+Penumpangnya ramah: *"Selamat sore, Pace Sopir. Tolong antar saya ke Pantai Lampu Satu, ya."* 😄
+
+---
+
+## 🔊 Tanpa Musik, Cuma Suara Kota
+
+Sengaja **tidak ada musik**. Yang terdengar hanya suara-suara yang memang ada di jalan:
+
+🚗 deru mesin · 📯 klakson · 🌬️ angin saat ngebut · 🛞 decit ban · 🔔 bel penumpang · 🗣️ sapaan penumpang dalam bahasa Indonesia
+
+> 💡 Suara penumpang memakai suara bawaan perangkat. Di sebagian perangkat suaranya mungkin tidak tersedia, tapi tulisannya tetap muncul di layar.
+
+---
+
+## 🎮 Cara Main
+
+### 💻 Di laptop / komputer
 
 | Tombol | Fungsi |
-|---|---|
-| W / ↑ | Gas |
-| S / ↓ | Rem, tahan untuk mundur |
-| A D / ← → | Belok |
-| Spasi | Rem tangan (drift) |
-| H | Klakson |
-| E | Ambil / antar misi (tekan 2× untuk batal) |
-| M | Peta penuh (geser & zoom) |
-| T | Ganti waktu |
-| C | Ganti kamera |
-| R | Kembali ke jalan |
-| P / Esc | Jeda, volume, bantuan |
+|:---:|---|
+| **W** / **↑** | Gas |
+| **S** / **↓** | Rem, tahan untuk mundur |
+| **A D** / **← →** | Belok |
+| **Spasi** | Rem tangan (buat yang mau gaya drift 😎) |
+| **H** | Klakson |
+| **E** | Terima / batalkan antaran |
+| **M** | Buka peta besar |
+| **T** | Ganti waktu |
+| **C** | Ganti sudut kamera |
+| **R** | Kembali ke jalan kalau nyasar atau nyangkut |
+| **P** | Istirahat (jeda) |
 
-Di HP dan tablet muncul tombol sentuh di layar.
+### 📱 Di HP / tablet
+Tombol besar **GAS**, **REM**, **◀ ▶**, dan **Klakson** langsung muncul di layar. Paling enak dimainkan dengan **HP dimiringkan** (mode lanskap).
 
-## Menjalankan di komputer sendiri
+---
 
-Tidak perlu build. Cukup server statis:
+## 🛠️ Ini Proyek Hobi
 
-```bash
-npm run serve        # http://localhost:8080
-```
+**Pace Gas!** dibuat **iseng-iseng di waktu luang**, murni karena suka Merauke dan suka game santai. Bukan proyek resmi, bukan produk komersial, dan tidak ada iklan.
 
-Tes logika (Node 20+):
+Karena itu, wajar kalau ada yang belum sempurna:
+- Bentuk bangunan dan landmark dibuat **mirip-mirip saja**, tidak persis aslinya.
+- Peta mengikuti data terbuka, jadi mungkin ada jalan atau gedung baru yang belum tercatat.
+- Lalu lintasnya masih sederhana dan sesekali bertingkah lucu. 😅
 
-```bash
-npm test
-```
+Kalau ketemu hal yang aneh atau punya ide seru, silakan sampaikan lewat [**Issues**](https://github.com/endyardhie/Merauke/issues). Masukan dari warga Merauke paling ditunggu! 🙌
 
-Mengambil ulang data peta dari Overpass (hanya bila ingin memperbarui `data/merauke.json`):
+---
 
-```bash
-npm run fetch
-```
+## ❤️ Terima Kasih
 
-## Struktur
+- 🗺️ Data peta © **[kontributor OpenStreetMap](https://www.openstreetmap.org/copyright)**, para relawan yang memetakan dunia, termasuk Merauke.
+- 🧊 Tampilan 3D digerakkan oleh **[Three.js](https://threejs.org)**.
 
-- `index.html`, `style.css`: halaman dan tampilan HUD.
-- `src/`: modul game (ES module, tanpa bundler). Three.js disimpan di `vendor/`.
-- `data/merauke.json`: data peta yang sudah diringkas.
-- `tools/`: skrip pengambil data OSM dan server lokal.
-- `tests/`: tes `node --test` untuk logika (proyeksi, fisika mobil, rute, upah, simpan).
+<div align="center">
 
-## Lisensi & atribusi
+---
 
-- Data peta © kontributor [OpenStreetMap](https://www.openstreetmap.org/copyright), lisensi ODbL.
-- [Three.js](https://threejs.org) © penulis three.js, lisensi MIT (`vendor/LICENSE`).
+**Selamat jalan-jalan, Pace! Hati-hati di jalan.** 🚗🌴🌅
+
+*Izakod Bekai, Izakod Kai*: satu hati, satu tujuan 🤝
+
+</div>
