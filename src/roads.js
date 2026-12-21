@@ -45,6 +45,15 @@ export class RoadNet {
         this.grid.add(s, Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz));
       }
     }
+    // Komponen terhubung: rute selalu dimulai dan diakhiri di jaringan terbesar.
+    let id = 0, bestSize = 0;
+    for (const n of this.nodes.values()) {
+      if (n.comp != null) continue;
+      const stack = [n]; n.comp = id; let size = 0;
+      while (stack.length) { const c = stack.pop(); size++; for (const e of c.edges) if (e.to.comp == null) { e.to.comp = id; stack.push(e.to); } }
+      if (size > bestSize) { bestSize = size; this.mainComp = id; }
+      id++;
+    }
   }
 
   nearest(x, z, maxDist = 30, filter = null) {
@@ -61,7 +70,8 @@ export class RoadNet {
 
   // Rute dari proyeksi A ke proyeksi B; bila B tak terhubung, berakhir di simpul terdekat B yang terjangkau.
   route(ax, az, bx, bz) {
-    const s = this.nearest(ax, az, 3000), g = this.nearest(bx, bz, 3000);
+    const onMain = (r) => this.nodes.get(key(r.p[0], r.p[1]))?.comp === this.mainComp;
+    const s = this.nearest(ax, az, 3000, onMain), g = this.nearest(bx, bz, 3000, onMain);
     if (!s || !g) return [[ax, az], [bx, bz]];
     const S = [s.px, s.pz], G = [g.px, g.pz];
     if (s.seg === g.seg) return [S, G];

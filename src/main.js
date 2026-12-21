@@ -13,6 +13,8 @@ import { createHud } from './hud.js';
 import { createMinimap } from './minimap.js';
 import { createTimeOfDay, TIME_LABEL } from './time.js';
 import { createAudio } from './audio.js';
+import { createMissions } from './missions.js';
+import { loadSave, writeSave } from './save.js';
 
 const $ = (s) => document.querySelector(s);
 const bar = $('#loading .bar i'), loadText = $('#loading p');
@@ -76,6 +78,13 @@ input.on('map', () => minimap.setFull(!minimap.isFull));
 const tod = createTimeOfDay(scene, sun, hemi, { nightMaterials: [...world.nightMaterials, ...landmarks.nightMaterials], lampPositions: world.lampPositions, carMesh, camera });
 input.on('time', () => hud.toast(TIME_LABEL[tod.next()], 2));
 const audio = createAudio();
+const save = loadSave();
+tod.set(save.time, true);
+audio.setMuted(save.muted); audio.setVolume(save.volume);
+hud.setMoney(save.money);
+input.on('time', () => { save.time = tod.current; writeSave(save); });
+const missions = createMissions({ scene, net, hud, audio, save, data, getTime: () => tod.current });
+input.on('interact', () => missions.interact(car));
 input.on('horn', (on) => audio.horn(on));
 const unlockAudio = () => audio.unlock();
 addEventListener('keydown', unlockAudio); addEventListener('pointerdown', unlockAudio);
@@ -108,11 +117,13 @@ renderer.setAnimationLoop((now) => {
   input.update(dt);
   car.step(dt, input.state, offRoad);
   const hit = collider.resolve(car.x, car.z, 1.6);
+  let crashed = false;
   if (hit.hit) {
     const before = Math.abs(car.speed);
     car.x = hit.x; car.z = hit.z; car.applyHit(hit.nx, hit.nz);
-    if (before > 4 && before - Math.abs(car.speed) > 2) audio.crash(before / 20);
+    if (before > 4 && before - Math.abs(car.speed) > 2) { audio.crash(before / 20); crashed = true; }
   }
+  missions.update(dt, car, crashed);
   audio.setEngine(car.speed / 25, input.state.throttle);
   audio.skid(Math.abs(car.speed) > 8 ? car.slip : 0);
   audio.wind(Math.abs(car.speed) / 25);
@@ -127,9 +138,9 @@ renderer.setAnimationLoop((now) => {
   syncCar(carMesh, car, input.state.steer, input.state.brake, dt);
   chase.update(dt, car);
   hud.setSpeed(car.speed * 3.6);
-  minimap.draw(car, null, landmarkMarkers);
+  minimap.draw(car, missions.route, [...landmarkMarkers, ...missions.markers()]);
   tod.update(dt, car.x, car.z);
   landmarks.update(dt, tod.nightLevel);
   renderer.render(scene, camera);
 });
-window.__game = { car, net, renderer, scene, data, camera, tod, audio, hud };
+window.__game = { car, net, renderer, scene, data, camera, tod, audio, hud, missions };

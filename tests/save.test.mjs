@@ -1,0 +1,9 @@
+import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { loadSave, writeSave } from '../src/save.js';
+const DEF = { money: 0, delivered: 0, starsSum: 0, time: 'pagi', muted: false, volume: 0.8 };
+test('save defaults on corrupt', () => { const s = { getItem: () => '{bad', setItem() {} }; assert.equal(loadSave(s).money, 0); });
+test('save defaults when storage throws', () => { const s = { getItem() { throw new Error('x'); }, setItem() { throw new Error('x'); } }; assert.equal(loadSave(s).time, 'pagi'); assert.doesNotThrow(() => writeSave({ money: 1 }, s)); });
+test('save merges missing fields', () => { const s = { getItem: () => '{"money":500}' }; assert.deepEqual(loadSave(s), { ...DEF, money: 500 }); });
+test('save defaults when storage missing', () => assert.deepEqual(loadSave(undefined), DEF));
+test('save roundtrip', () => { const m = new Map(); const s = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; writeSave({ ...DEF, money: 7 }, s); assert.equal(loadSave(s).money, 7); });
+test('save ignores wrong types', () => { const s = { getItem: () => '{"money":"lots","time":"siang"}' }; const r = loadSave(s); assert.equal(r.money, 0); assert.equal(r.time, 'pagi'); });
