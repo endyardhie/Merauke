@@ -15,6 +15,9 @@ import { createTimeOfDay, TIME_LABEL } from './time.js';
 import { createAudio } from './audio.js';
 import { createMissions } from './missions.js';
 import { loadSave, writeSave } from './save.js';
+import { createTraffic } from './traffic.js';
+import { createLife } from './life.js';
+import { pushCircle } from './collision.js';
 
 const $ = (s) => document.querySelector(s);
 const bar = $('#loading .bar i'), loadText = $('#loading p');
@@ -85,6 +88,8 @@ hud.setMoney(save.money);
 input.on('time', () => { save.time = tod.current; writeSave(save); });
 const missions = createMissions({ scene, net, hud, audio, save, data, getTime: () => tod.current });
 input.on('interact', () => missions.interact(car));
+const traffic = createTraffic(scene, net, 20);
+const life = createLife(scene, net, data);
 input.on('horn', (on) => audio.horn(on));
 const unlockAudio = () => audio.unlock();
 addEventListener('keydown', unlockAudio); addEventListener('pointerdown', unlockAudio);
@@ -123,7 +128,19 @@ renderer.setAnimationLoop((now) => {
     car.x = hit.x; car.z = hit.z; car.applyHit(hit.nx, hit.nz);
     if (before > 4 && before - Math.abs(car.speed) > 2) { audio.crash(before / 20); crashed = true; }
   }
+  // kendaraan NPC dan rusa: dorong mobil pemain keluar (lingkaran)
+  const others = traffic.agents.filter((a) => a.alive).map((a) => [a.x, a.z, a.bike ? 1 : 1.8]);
+  if (life.deer) others.push([life.deer.x, life.deer.z, 0.9]);
+  for (const [ox, oz, r] of others) {
+    const p = pushCircle(car.x, car.z, 1.6, ox, oz, r);
+    if (!p.hit) continue;
+    const before = Math.abs(car.speed);
+    car.x = p.x; car.z = p.z; car.applyHit(p.nx, p.nz);
+    if (before > 4) { audio.crash(before / 25); crashed = true; }
+  }
   missions.update(dt, car, crashed);
+  traffic.update(dt, car, audio);
+  life.update(dt, car);
   audio.setEngine(car.speed / 25, input.state.throttle);
   audio.skid(Math.abs(car.speed) > 8 ? car.slip : 0);
   audio.wind(Math.abs(car.speed) / 25);
@@ -143,4 +160,4 @@ renderer.setAnimationLoop((now) => {
   landmarks.update(dt, tod.nightLevel);
   renderer.render(scene, camera);
 });
-window.__game = { car, net, renderer, scene, data, camera, tod, audio, hud, missions };
+window.__game = { car, net, renderer, scene, data, camera, tod, audio, hud, missions, traffic, life };
