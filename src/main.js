@@ -21,6 +21,7 @@ import { pushCircle } from './collision.js';
 import { createAnnouncer } from './announcer.js';
 import { createNokenHunt, NOKEN_TOTAL } from './noken-hunt.js';
 import { createChat } from './chat.js';
+import { createLeaderboard } from './leaderboard.js';
 
 const $ = (s) => document.querySelector(s);
 const bar = $('#loading .bar i'), loadText = $('#loading p');
@@ -100,6 +101,7 @@ input.on('interact', () => missions.interact(car));
 const traffic = createTraffic(scene, net);
 const hunt = createNokenHunt({ scene, net, data, hud, audio, save });
 createChat();
+const board = createLeaderboard({ save });
 const life = createLife(scene, net, data);
 input.on('horn', (on) => audio.horn(on));
 const unlockAudio = () => audio.unlock();
@@ -226,6 +228,7 @@ renderer.setAnimationLoop((now) => {
   }
   missions.update(dt, car, crashed);
   if (started) hunt.update(dt, car);
+  board.tick();
   traffic.update(dt, car, audio);
   life.update(dt, car);
   audio.setEngine(car.speed / 25, input.state.throttle);

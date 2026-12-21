@@ -25,8 +25,16 @@
 </div>
 
 <div id="topright">
+  <button id="boardBtn" hidden title="Papan peringkat 10 besar">🏆<span class="lbl"> Peringkat</span></button>
   <button id="chatBtn" hidden title="Chat dengan pengunjung lain">💬<span class="lbl"> Chat</span><i class="dot" hidden></i></button>
   <button id="share" title="Bagikan link game ini">🔗<span class="lbl"> Bagikan</span></button>
+</div>
+<div id="board" hidden>
+  <div class="head"><b>🏆 10 Pengemudi Terkaya</b><button type="button" class="close" title="Tutup (Esc)">✕</button></div>
+  <ol class="msgs ranks"></ol>
+  <div class="mine"></div>
+  <form><div class="row"><input class="name" maxlength="20" placeholder="Nama di papan skor" autocomplete="nickname"><button>Ikut</button></div></form>
+  <small>Uang dari misi dan berburu noken. Setelah ikut, skormu terkirim otomatis.</small>
 </div>
 <div id="chat" hidden>
   <div class="head"><b>💬 Chat Pengunjung</b><button type="button" class="close" title="Tutup (Esc)">✕</button></div>

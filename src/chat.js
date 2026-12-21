@@ -1,9 +1,8 @@
 // Kotak chat antar pengunjung (Firebase Realtime Database + login anonim).
-// Firebase baru dimuat saat chat dibuka; saat ditutup koneksi dilepas (kuota gratis: 100 koneksi bersamaan).
-import { FIREBASE_CONFIG } from './chat-config.js';
+// Firebase baru dimuat saat chat dibuka; saat ditutup koneksi dilepas.
+import { firebaseEnabled, use, release } from './firebase.js';
 import { cleanMessage, cleanName } from './chat-filter.js';
 
-const SDK = 'https://www.gstatic.com/firebasejs/13.5.1/';
 const NAME_KEY = 'merauke-chat-name';
 const store = { get: (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* diblokir */ } } };
 
@@ -11,7 +10,7 @@ export function createChat() {
   const $ = (s) => document.querySelector(s);
   const btn = $('#chatBtn'), panel = $('#chat'), list = panel.querySelector('.msgs'), form = panel.querySelector('form');
   const nameIn = form.querySelector('.name'), textIn = form.querySelector('.text'), sendBtn = form.querySelector('button'), dot = btn.querySelector('.dot');
-  if (!FIREBASE_CONFIG) return;
+  if (!firebaseEnabled) return;
   btn.hidden = false; document.body.classList.add('chat-on');
   nameIn.value = store.get(NAME_KEY);
 
@@ -30,27 +29,26 @@ export function createChat() {
   };
 
   const connect = async () => {
-    if (fb) { fb.db.goOnline(fb.d); return; }
     status('Menghubungkan…');
-    const [app, auth, db] = await Promise.all(['firebase-app.js', 'firebase-auth.js', 'firebase-database.js'].map((f) => import(SDK + f)));
-    const a = app.initializeApp(FIREBASE_CONFIG), au = auth.getAuth(a);
-    uid = (await auth.signInAnonymously(au)).user.uid;
-    const d = db.getDatabase(a);
-    fb = { db, d };
-    list.textContent = '';
-    db.onChildAdded(db.query(db.ref(d, 'chat/messages'), db.orderByChild('ts'), db.limitToLast(50)), (s) => render(s.val()));
+    const f = await use();
+    uid = f.uid; fb = f; list.textContent = '';
+    f.db.onChildAdded(f.db.query(f.db.ref(f.d, 'chat/messages'), f.db.orderByChild('ts'), f.db.limitToLast(50)), (s) => render(s.val()));
   };
+  let using = false;
   const open = (on) => {
     panel.hidden = !on; btn.classList.toggle('active', on);
-    if (!on) { fb?.db.goOffline(fb.d); return; }
+    if (!on) { if (using) { using = false; release(); } return; }
+    document.dispatchEvent(new CustomEvent('panel-open', { detail: 'chat' }));
     dot.hidden = true;
     (nameIn.value ? textIn : nameIn).focus();
-    connecting ??= connect().catch((e) => { connecting = null; console.warn('chat', e); status('Chat sedang tidak bisa tersambung. Coba lagi nanti.'); });
-    if (fb) fb.db.goOnline(fb.d);
+    if (connecting) { if (!using) { using = true; use(); } return; }
+    using = true;
+    connecting = connect().catch((e) => { connecting = null; using = false; release(); console.warn('chat', e); status('Chat sedang tidak bisa tersambung. Coba lagi nanti.'); });
   };
   btn.addEventListener('click', () => { btn.blur(); open(panel.hidden); });
   panel.querySelector('.close').addEventListener('click', () => open(false));
   panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
+  document.addEventListener('panel-open', (e) => { if (e.detail !== 'chat' && !panel.hidden) open(false); });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = cleanName(nameIn.value), text = cleanMessage(textIn.value);
