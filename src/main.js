@@ -102,7 +102,45 @@ input.on('reset', () => {
   if (n) { car.x = n.px; car.z = n.pz; car.heading = n.heading; }
   car.speed = 0; car.lat = 0;
 });
-$('#loading').style.display = 'none';
+// Layar awal: tombol Mulai membuka audio (wajib gestur pengguna) + sapaan TTS.
+const startBtn = $('#start');
+loadText.textContent = 'Siap! Tekan Mulai.';
+startBtn.hidden = false; startBtn.focus();
+startBtn.addEventListener('click', () => {
+  audio.unlock();
+  $('#loading').style.display = 'none';
+  audio.say('Selamat datang di Merauke, Pace! Selamat jalan-jalan.');
+}, { once: true });
+
+// Menu jeda.
+let paused = false;
+const pauseEl = $('#pause'), muteBtn = pauseEl.querySelector('[data-act="mute"]'), vol = $('#volume');
+const renderPause = () => {
+  muteBtn.textContent = 'Suara: ' + (save.muted ? 'Mati' : 'Nyala');
+  vol.value = save.volume;
+  const avg = save.delivered ? (save.starsSum / save.delivered).toFixed(1).replace('.', ',') : '–';
+  pauseEl.querySelector('.stats').innerHTML = `Uang: <b>Rp ${save.money.toLocaleString('id-ID')}</b><br>Antaran selesai: <b>${save.delivered}</b> · Rata-rata bintang: <b>${avg}</b>`;
+};
+const setPause = (on) => {
+  if ($('#loading').style.display !== 'none') return;
+  paused = on; pauseEl.hidden = !on;
+  if (on) { renderPause(); audio.setEngine(0, 0); audio.skid(0); audio.wind(0); audio.horn(false); }
+};
+input.on('pause', () => setPause(!paused));
+pauseEl.querySelector('[data-act="resume"]').addEventListener('click', () => setPause(false));
+muteBtn.addEventListener('click', () => { save.muted = !save.muted; audio.setMuted(save.muted); writeSave(save); renderPause(); });
+vol.addEventListener('input', () => { save.volume = +vol.value; audio.setVolume(save.volume); writeSave(save); });
+
+document.body.classList.toggle('touch', matchMedia('(pointer: coarse)').matches);
+// Tombol layar (atas + sentuh): pointer → input.press, sama seperti keyboard.
+for (const b of document.querySelectorAll('[data-hold], #topbar [data-act], #touch [data-act]')) {
+  const name = b.dataset.hold || b.dataset.act;
+  const down = (e) => { e.preventDefault(); b.classList.add('on'); input.press(name, true); };
+  const up = () => { if (!b.classList.contains('on')) return; b.classList.remove('on'); input.press(name, false); };
+  b.addEventListener('pointerdown', down);
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, up);
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+}
 
 let offRoad = false, roadCheck = 0, clock = 0;
 let last = performance.now(), fpsTime = 0, fpsFrames = 0;
@@ -119,6 +157,7 @@ function adaptQuality(dt) {
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.25, (now - last) / 1000); last = now; clock += dt;
   adaptQuality(dt);
+  if (paused) { renderer.render(scene, camera); return; }
   input.update(dt);
   car.step(dt, input.state, offRoad);
   const hit = collider.resolve(car.x, car.z, 1.6);

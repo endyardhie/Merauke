@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Merauke — Jalan-Jalan Santai</title>
+<title>Pace Gas! — Jelajah Keliling Merauke</title>
+<meta name="description" content="Game menyetir santai di peta asli Kota Merauke. Main langsung di browser, tanpa instal.">
+<meta property="og:title" content="Pace Gas! — Jelajah Keliling Merauke">
+<meta property="og:description" content="Rasakan sensasi berkendara bebas menjelajahi jalanan Kota Merauke secara virtual.">
+<meta property="og:image" content="assets/poster.jpg">
+<meta name="theme-color" content="#c62828">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 </head>
@@ -11,7 +16,52 @@
 <canvas id="game"></canvas>
 <div id="hud"></div>
 <canvas id="minimap"></canvas>
-<div id="loading"><div class="box"><h1>Merauke</h1><p>Memuat Merauke…</p><div class="bar"><i></i></div></div></div>
+
+<div id="topbar">
+  <button data-act="time" title="Ganti waktu (T)">☀ Waktu</button>
+  <button data-act="map" title="Peta (M)">Peta</button>
+  <button data-act="camera" title="Kamera (C)">Kamera</button>
+  <button data-act="pause" title="Jeda (P)">Jeda</button>
+</div>
+
+<div id="touch">
+  <div class="pad left"><button data-hold="left">◀</button><button data-hold="right">▶</button></div>
+  <div class="pad right"><button data-hold="down" class="brake">REM</button><button data-hold="up" class="gas">GAS</button></div>
+  <div class="pad extra"><button data-act="horn">Klakson</button><button data-act="interact">Ambil / E</button><button data-act="reset">Reset</button></div>
+</div>
+
+<div id="loading">
+  <div class="box">
+    <h1>Pace Gas!</h1>
+    <h2>Jelajah Keliling Merauke</h2>
+    <p class="status">Memuat Merauke…</p>
+    <div class="bar"><i></i></div>
+    <button id="start" hidden>Mulai Jalan-Jalan</button>
+    <div class="keys">
+      <b>Kontrol:</b> W/↑ gas · S/↓ rem/mundur · A D/← → belok · Spasi rem tangan<br>
+      H klakson · E ambil/antar misi · M peta · T waktu · C kamera · R reset · P jeda<br>
+      Misi tidak wajib — jalan-jalan saja juga boleh.
+    </div>
+    <small>Data peta © kontributor OpenStreetMap (ODbL)</small>
+  </div>
+</div>
+
+<div id="pause" hidden>
+  <div class="box">
+    <h2>Jeda</h2>
+    <div class="stats"></div>
+    <button data-act="resume">Lanjut</button>
+    <button data-act="mute">Suara: Nyala</button>
+    <label>Volume <input type="range" id="volume" min="0" max="1" step="0.05"></label>
+    <details><summary>Bantuan</summary>
+      <p>W/↑ gas · S/↓ rem, tahan untuk mundur · A D/← → belok · Spasi rem tangan (drift)<br>
+      H klakson · E ambil/antar penumpang atau paket (berhenti dekat pilar kuning) · M peta penuh (geser & zoom)<br>
+      T ganti waktu (pagi/senja/malam) · C ganti kamera · R kembali ke jalan · P jeda</p>
+      <p>Ikuti garis biru di minimap dan panah biru di atas mobil untuk menuju tujuan misi.</p>
+    </details>
+  </div>
+</div>
+
 <div class="osm">© kontributor OpenStreetMap</div>
 <script type="module" src="src/main.js"></script>
 </body>
