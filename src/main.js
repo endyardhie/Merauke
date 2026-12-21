@@ -1,22 +1,135 @@
 import * as THREE from 'three';
+import { LANDMARKS } from './geo.js';
+import { buildWorld } from './world.js';
+import { buildLandmarks } from './landmarks.js';
+import { RoadNet } from './roads.js';
+import { Collider } from './collision.js';
+import { CarPhysics, clampToBounds } from './car-physics.js';
+import { createCarMesh, syncCar } from './car.js';
+import { ChaseCamera } from './camera.js';
+import { createInput } from './input.js';
+import { StreetTracker } from './street-tracker.js';
+import { createHud } from './hud.js';
+import { createMinimap } from './minimap.js';
+import { createTimeOfDay, TIME_LABEL } from './time.js';
+import { createAudio } from './audio.js';
 
-const canvas = document.getElementById('game');
+const $ = (s) => document.querySelector(s);
+const bar = $('#loading .bar i'), loadText = $('#loading p');
+const progress = (f, t) => { bar.style.width = Math.round(f * 100) + '%'; if (t) loadText.textContent = t; };
+
+async function loadData() {
+  const res = await fetch('data/merauke.json');
+  if (!res.ok) throw new Error('Gagal memuat data peta (' + res.status + ')');
+  const total = +res.headers.get('content-length') || 0, reader = res.body.getReader(), chunks = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value); got += value.length;
+    progress(total ? Math.min(0.7, got / total * 0.7) : Math.min(0.7, got / 8e6), 'Memuat peta Merauke…');
+  }
+  return JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
+}
+
+const canvas = $('#game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x87c5ea);
-const camera = new THREE.PerspectiveCamera(60, 1, 0.5, 3000);
-camera.position.set(0, 8, 14);
-camera.lookAt(0, 0, 0);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x556633, 1.5));
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshLambertMaterial({ color: 0x7a9a4a }));
-ground.rotation.x = -Math.PI / 2;
-scene.add(ground);
-const cube = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshLambertMaterial({ color: 0xd23b2f }));
-cube.position.y = 1;
-scene.add(cube);
-document.getElementById('loading').style.display = 'none';
+scene.fog = new THREE.Fog(0xcfe0ea, 250, 900);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.5, 1000);
+const hemi = new THREE.HemisphereLight(0xdcefff, 0x6b5a3a, 1.4);
+const sun = new THREE.DirectionalLight(0xfff4e0, 2.6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 1, far: 600 });
+sun.shadow.bias = -0.0005;
+scene.add(hemi, sun, sun.target);
 
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
-renderer.setAnimationLoop((t) => { cube.rotation.y = t / 1000; renderer.render(scene, camera); });
+
+const data = await loadData();
+progress(0.75, 'Membangun kota…');
+await new Promise((r) => setTimeout(r));
+const net = new RoadNet(data.roads);
+const landmarks = buildLandmarks(scene, data, net);
+const world = buildWorld(data, scene, landmarks.clear);
+const collider = new Collider([...world.colliderPolys, ...landmarks.colliderPolys]);
+progress(1, 'Siap!');
+
+// Mulai di jalan dekat Masjid Raya.
+const isMain = (r) => /^(trunk|primary|secondary)$/.test(r.t);
+const start = net.nearest(LANDMARKS.masjid.x, LANDMARKS.masjid.z, 400, isMain) || net.nearest(LANDMARKS.masjid.x, LANDMARKS.masjid.z, 3000);
+const car = new CarPhysics(start.px, start.pz, start.heading);
+const carMesh = createCarMesh();
+scene.add(carMesh);
+const chase = new ChaseCamera(camera);
+const input = createInput(window);
+const tracker = new StreetTracker(0.7);
+input.on('camera', () => chase.toggle());
+const hud = createHud();
+const minimap = createMinimap($('#minimap'), data);
+input.on('map', () => minimap.setFull(!minimap.isFull));
+const tod = createTimeOfDay(scene, sun, hemi, { nightMaterials: [...world.nightMaterials, ...landmarks.nightMaterials], lampPositions: world.lampPositions, carMesh, camera });
+input.on('time', () => hud.toast(TIME_LABEL[tod.next()], 2));
+const audio = createAudio();
+input.on('horn', (on) => audio.horn(on));
+const unlockAudio = () => audio.unlock();
+addEventListener('keydown', unlockAudio); addEventListener('pointerdown', unlockAudio);
+const landmarkMarkers = [
+  { ...LANDMARKS.masjid, kind: 'masjid' }, { ...LANDMARKS.mopah, kind: 'mopah' }, { ...LANDMARKS.lampuSatu, kind: 'lampuSatu' },
+  ...(data.pois.tuguLibra ? [{ x: data.pois.tuguLibra[0], z: data.pois.tuguLibra[1], kind: 'tugu' }] : []),
+];
+input.on('reset', () => {
+  const n = net.nearest(car.x, car.z, 500);
+  if (n) { car.x = n.px; car.z = n.pz; car.heading = n.heading; }
+  car.speed = 0; car.lat = 0;
+});
+$('#loading').style.display = 'none';
+
+let offRoad = false, roadCheck = 0, clock = 0;
+let last = performance.now(), fpsTime = 0, fpsFrames = 0;
+// Turunkan resolusi bila fps rendah (laptop/HP lemah). Tidak aktif saat tab tersembunyi.
+function adaptQuality(dt) {
+  fpsTime += dt; fpsFrames++;
+  if (fpsTime < 3) return;
+  const fps = fpsFrames / fpsTime; fpsTime = 0; fpsFrames = 0;
+  const pr = renderer.getPixelRatio(), maxPr = Math.min(devicePixelRatio, 1.5);
+  if (fps < 8 || document.hidden) return; // tab sedang ditahan browser, bukan GPU lemah
+  if (fps < 45 && pr > 0.75) { renderer.setPixelRatio(Math.max(0.75, pr - 0.25)); resize(); }
+  else if (fps > 58 && pr < maxPr) { renderer.setPixelRatio(Math.min(maxPr, pr + 0.25)); resize(); }
+}
+renderer.setAnimationLoop((now) => {
+  const dt = Math.min(0.25, (now - last) / 1000); last = now; clock += dt;
+  adaptQuality(dt);
+  input.update(dt);
+  car.step(dt, input.state, offRoad);
+  const hit = collider.resolve(car.x, car.z, 1.6);
+  if (hit.hit) {
+    const before = Math.abs(car.speed);
+    car.x = hit.x; car.z = hit.z; car.applyHit(hit.nx, hit.nz);
+    if (before > 4 && before - Math.abs(car.speed) > 2) audio.crash(before / 20);
+  }
+  audio.setEngine(car.speed / 25, input.state.throttle);
+  audio.skid(Math.abs(car.speed) > 8 ? car.slip : 0);
+  audio.wind(Math.abs(car.speed) / 25);
+  [car.x, car.z] = clampToBounds(car.x, car.z);
+  if ((roadCheck -= dt) <= 0) {
+    roadCheck = 0.2;
+    const n = net.nearest(car.x, car.z, 15);
+    offRoad = !n || n.dist > n.road.w / 2 + 1;
+    const name = tracker.update(n?.road.n ?? null, clock);
+    if (name) hud.showStreet(name.replace(/^Jalan /, 'Jl. '));
+  }
+  syncCar(carMesh, car, input.state.steer, input.state.brake, dt);
+  chase.update(dt, car);
+  hud.setSpeed(car.speed * 3.6);
+  minimap.draw(car, null, landmarkMarkers);
+  tod.update(dt, car.x, car.z);
+  landmarks.update(dt, tod.nightLevel);
+  renderer.render(scene, camera);
+});
+window.__game = { car, net, renderer, scene, data, camera, tod, audio, hud };
