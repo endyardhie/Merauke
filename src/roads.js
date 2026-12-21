@@ -56,6 +56,12 @@ export class RoadNet {
     }
   }
 
+  // Titik reset/spawn: jalan biasa di jaringan utama terdekat; bila tak ada, jalan apa pun.
+  snap(x, z) {
+    const ok = (r) => !/^(service|track)$/.test(r.t) && this.nodes.get(key(r.p[0], r.p[1]))?.comp === this.mainComp;
+    return this.nearest(x, z, 500, ok) || this.nearest(x, z, 4000, ok) || this.nearest(x, z, 4000);
+  }
+
   nearest(x, z, maxDist = 30, filter = null) {
     let best = null;
     for (const s of this.grid.near(x, z, maxDist)) {

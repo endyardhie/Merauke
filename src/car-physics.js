@@ -13,9 +13,10 @@ const turnFactor = (v) => (v < 8 ? v / 8 : Math.max(0.45, 1 - 0.55 * (v - 8) / 1
 export class CarPhysics {
   constructor(x, z, heading) { this.x = x; this.z = z; this.heading = heading; this.speed = 0; this.lat = 0; this.slip = 0; }
 
-  step(dt, input, offRoad) {
+  // resolve(car) dipanggil tiap sub-langkah agar frame panjang tidak menembus bangunan tipis.
+  step(dt, input, offRoad, resolve) {
     const total = Math.min(dt, 0.25), n = Math.max(1, Math.ceil(total * 60 - 1e-9)), h = total / n;
-    for (let i = 0; i < n; i++) this.#sub(h, input, offRoad);
+    for (let i = 0; i < n; i++) { this.#sub(h, input, offRoad); resolve?.(this); }
   }
 
   #sub(h, { throttle, brake, steer, handbrake }, offRoad) {

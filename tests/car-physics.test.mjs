@@ -14,3 +14,10 @@ test('normal turn keeps slip low', () => { const c = new CarPhysics(0, 0, 0); c.
 test('huge dt is clamped', () => { const c = new CarPhysics(0, 0, 0); c.speed = 25; c.step(10, IN({ throttle: 1 }), false); assert.ok(Math.abs(c.z) < 25 * 0.25 + 1 && Number.isFinite(c.speed)); });
 test('hit head-on kills most speed', () => { const c = new CarPhysics(0, 0, 0); c.speed = 20; c.applyHit(0, 1); assert.ok(c.speed < 5); });
 test('clampToBounds', () => assert.deepEqual(clampToBounds(9999, -9999), [2780, -1980]));
+test('step calls the collision resolver after every substep', () => {
+  const c = new CarPhysics(0, 0, 0); c.speed = 25;
+  let calls = 0;
+  c.step(0.25, { throttle: 1, brake: 0, steer: 0, handbrake: false }, false, (car) => { calls++; if (car.z < -3) car.z = -3; });
+  assert.equal(calls, 15);
+  assert.ok(c.z >= -3.5, String(c.z)); // wall at z=-3 not tunnelled
+});

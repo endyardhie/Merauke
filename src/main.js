@@ -98,7 +98,7 @@ const landmarkMarkers = [
   ...(data.pois.tuguLibra ? [{ x: data.pois.tuguLibra[0], z: data.pois.tuguLibra[1], kind: 'tugu' }] : []),
 ];
 input.on('reset', () => {
-  const n = net.nearest(car.x, car.z, 500);
+  const n = net.snap(car.x, car.z);
   if (n) { car.x = n.px; car.z = n.pz; car.heading = n.heading; }
   car.speed = 0; car.lat = 0;
 });
@@ -109,7 +109,8 @@ startBtn.hidden = false; startBtn.focus();
 startBtn.addEventListener('click', () => {
   audio.unlock();
   $('#loading').style.display = 'none';
-  audio.say('Selamat datang di Merauke, Pace! Selamat jalan-jalan.');
+  const hello = 'Selamat datang di Merauke, Pace! Selamat jalan-jalan.';
+  hud.showDialog('Merauke', hello, 5); audio.say(hello);
 }, { once: true });
 
 // Menu jeda.
@@ -123,10 +124,13 @@ const renderPause = () => {
 };
 const setPause = (on) => {
   if ($('#loading').style.display !== 'none') return;
-  paused = on; pauseEl.hidden = !on;
-  if (on) { renderPause(); audio.setEngine(0, 0); audio.skid(0); audio.wind(0); audio.horn(false); }
+  if (paused === on) return;
+  paused = on; pauseEl.hidden = !on; input.paused = on;
+  input.releaseAll(); audio.setPaused(on);
+  if (on) renderPause();
 };
 input.on('pause', () => setPause(!paused));
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); });
 pauseEl.querySelector('[data-act="resume"]').addEventListener('click', () => setPause(false));
 muteBtn.addEventListener('click', () => { save.muted = !save.muted; audio.setMuted(save.muted); writeSave(save); renderPause(); });
 vol.addEventListener('input', () => { save.volume = +vol.value; audio.setVolume(save.volume); writeSave(save); });
@@ -142,7 +146,14 @@ for (const b of document.querySelectorAll('[data-hold], #topbar [data-act], #tou
   b.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
-let offRoad = false, roadCheck = 0, clock = 0;
+let offRoad = false, roadCheck = 0, clock = 0, crashSpeed = 0;
+function resolveBuildings(c) {
+  const hit = collider.resolve(c.x, c.z, 1.6);
+  if (!hit.hit) return;
+  const before = Math.abs(c.speed);
+  c.x = hit.x; c.z = hit.z; c.applyHit(hit.nx, hit.nz);
+  if (before > 4 && before - Math.abs(c.speed) > 2) crashSpeed = Math.max(crashSpeed, before);
+}
 let last = performance.now(), fpsTime = 0, fpsFrames = 0;
 // Turunkan resolusi bila fps rendah (laptop/HP lemah). Tidak aktif saat tab tersembunyi.
 function adaptQuality(dt) {
@@ -159,14 +170,9 @@ renderer.setAnimationLoop((now) => {
   adaptQuality(dt);
   if (paused) { renderer.render(scene, camera); return; }
   input.update(dt);
-  car.step(dt, input.state, offRoad);
-  const hit = collider.resolve(car.x, car.z, 1.6);
   let crashed = false;
-  if (hit.hit) {
-    const before = Math.abs(car.speed);
-    car.x = hit.x; car.z = hit.z; car.applyHit(hit.nx, hit.nz);
-    if (before > 4 && before - Math.abs(car.speed) > 2) { audio.crash(before / 20); crashed = true; }
-  }
+  car.step(dt, input.state, offRoad, resolveBuildings);
+  if (crashSpeed) { audio.crash(crashSpeed / 20); crashed = true; crashSpeed = 0; }
   // kendaraan NPC dan rusa: dorong mobil pemain keluar (lingkaran)
   const others = traffic.agents.filter((a) => a.alive).map((a) => [a.x, a.z, a.bike ? 1 : 1.8]);
   if (life.deer) others.push([life.deer.x, life.deer.z, 0.9]);

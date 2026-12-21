@@ -35,11 +35,20 @@ export function createAudio() {
     return { g, os, gainVal };
   };
   const ready = () => ctx && ctx.state === 'running';
+  let paused = false;
+  // Chrome memuat daftar suara secara asinkron: tunggu 'voiceschanged' maksimal 1,5 detik.
+  const voices = (ss) => new Promise((r) => {
+    const v = ss.getVoices();
+    if (v.length) return r(v);
+    const t = setTimeout(() => r(ss.getVoices()), 1500);
+    ss.addEventListener?.('voiceschanged', () => { clearTimeout(t); r(ss.getVoices()); }, { once: true });
+  });
+  globalThis.speechSynthesis?.getVoices(); // picu pemuatan sedini mungkin
 
   return {
     get muted() { return muted; },
     unlock() {
-      if (ctx) { ctx.resume(); return; }
+      if (ctx) { if (!paused) ctx.resume(); return; }
       const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!AC) return;
       ctx = new AC();
@@ -84,9 +93,9 @@ export function createAudio() {
       h.os.forEach((o) => o.stop(t + 0.45));
     },
     say(text, pitch = 1) {
-      return new Promise((resolve) => {
+      return new Promise(async (resolve) => {
         const ss = globalThis.speechSynthesis;
-        const voice = ss && pickVoice(ss.getVoices());
+        const voice = ss && pickVoice(await voices(ss));
         if (!ss || !voice || muted) return resolve();
         const u = new SpeechSynthesisUtterance(text);
         u.voice = voice; u.lang = voice.lang; u.pitch = pitch; u.rate = 1; u.volume = volume;
@@ -95,6 +104,12 @@ export function createAudio() {
         u.onend = done; u.onerror = done;
         ss.cancel(); ss.speak(u);
       });
+    },
+    setPaused(on) {
+      paused = on;
+      if (ctx) on ? ctx.suspend() : ctx.resume();
+      const ss = globalThis.speechSynthesis;
+      if (ss) on ? ss.pause() : ss.resume();
     },
     setMuted(b) { muted = b; if (master) master.gain.value = b ? 0 : volume; if (b) globalThis.speechSynthesis?.cancel(); },
     setVolume(v) { volume = Math.max(0, Math.min(1, v)); if (master && !muted) master.gain.value = volume; },

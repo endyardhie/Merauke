@@ -7,3 +7,9 @@ test('save merges missing fields', () => { const s = { getItem: () => '{"money":
 test('save defaults when storage missing', () => assert.deepEqual(loadSave(undefined), DEF));
 test('save roundtrip', () => { const m = new Map(); const s = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; writeSave({ ...DEF, money: 7 }, s); assert.equal(loadSave(s).money, 7); });
 test('save ignores wrong types', () => { const s = { getItem: () => '{"money":"lots","time":"siang"}' }; const r = loadSave(s); assert.equal(r.money, 0); assert.equal(r.time, 'pagi'); });
+test('save survives a throwing localStorage getter', () => {
+  const d = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('SecurityError'); } });
+  try { assert.deepEqual(loadSave(), DEF); assert.doesNotThrow(() => writeSave({ money: 1 })); }
+  finally { if (d) Object.defineProperty(globalThis, 'localStorage', d); else delete globalThis.localStorage; }
+});

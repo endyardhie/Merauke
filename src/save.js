@@ -7,14 +7,15 @@ const VALID = {
   muted: (v) => typeof v === 'boolean', volume: (v) => Number.isFinite(v) && v >= 0 && v <= 1,
 };
 
-export function loadSave(storage = globalThis.localStorage) {
+// Membaca globalThis.localStorage pun bisa melempar SecurityError (cookie diblokir), jadi di dalam try.
+export function loadSave(storage) {
   let raw = {};
-  try { raw = JSON.parse(storage.getItem(KEY)) || {}; } catch { raw = {}; }
+  try { storage ??= globalThis.localStorage; raw = JSON.parse(storage.getItem(KEY)) || {}; } catch { raw = {}; }
   const out = { ...DEF };
   for (const k of Object.keys(DEF)) if (raw && VALID[k](raw[k])) out[k] = raw[k];
   return out;
 }
 
-export function writeSave(state, storage = globalThis.localStorage) {
-  try { storage.setItem(KEY, JSON.stringify(state)); } catch { /* storage penuh/terblokir: abaikan */ }
+export function writeSave(state, storage) {
+  try { storage ??= globalThis.localStorage; storage.setItem(KEY, JSON.stringify(state)); } catch { /* storage penuh/terblokir: abaikan */ }
 }

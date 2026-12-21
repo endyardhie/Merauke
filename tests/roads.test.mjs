@@ -17,3 +17,11 @@ test('route starts on the main network even when an isolated road is nearer', ()
   assert.ok(r[0][0] <= 100, JSON.stringify(r[0]));
   assert.deepEqual(r.at(-1), [0, 0]);
 });
+test('snap finds a road even 1.5 km away, on the main network, not a service road', () => {
+  const n2 = new RoadNet([
+    { id: 1, t: 'residential', n: 'Jl. Satu', w: 6, p: [0, 0, 100, 0] },
+    { id: 2, t: 'service', n: null, w: 4, p: [1400, 0, 1450, 0] },
+  ]);
+  const n = n2.snap(1600, 0);
+  assert.equal(n.road.n, 'Jl. Satu');
+});

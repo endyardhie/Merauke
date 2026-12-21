@@ -9,7 +9,9 @@ export function createInput(root = window) {
   const held = new Set(), listeners = {};
   const state = { throttle: 0, brake: 0, steer: 0, handbrake: false };
   const emit = (a, ...args) => (listeners[a] || []).forEach((cb) => cb(...args));
+  const api = { paused: false };
   const press = (name, down) => {
+    if (api.paused && name !== 'pause') return;
     if (['up', 'down', 'left', 'right', 'handbrake'].includes(name)) { down ? held.add(name) : held.delete(name); return; }
     if (name === 'horn') emit('horn', down);
     else if (down) emit(name);
@@ -22,10 +24,12 @@ export function createInput(root = window) {
     press(n, true);
   });
   root.addEventListener('keyup', (e) => { const n = KEYS[e.code] || ACTIONS[e.code]; if (n) press(n, false); });
-  root.addEventListener('blur', () => held.clear());
-  return {
+  const releaseAll = () => { held.clear(); emit('horn', false); };
+  root.addEventListener('blur', releaseAll);
+  return Object.assign(api, {
     state,
     press,
+    releaseAll,
     on(action, cb) { (listeners[action] ||= []).push(cb); },
     update(dt) {
       state.throttle = held.has('up') ? 1 : 0;
@@ -35,5 +39,5 @@ export function createInput(root = window) {
       const rate = dt / 0.15;
       state.steer += Math.max(-rate, Math.min(rate, target - state.steer));
     },
-  };
+  });
 }
