@@ -19,6 +19,7 @@ import { createTraffic } from './traffic.js';
 import { createLife } from './life.js';
 import { pushCircle } from './collision.js';
 import { createAnnouncer } from './announcer.js';
+import { createNokenHunt, NOKEN_TOTAL } from './noken-hunt.js';
 
 const $ = (s) => document.querySelector(s);
 const bar = $('#loading .bar i'), loadText = $('#loading p');
@@ -96,6 +97,7 @@ input.on('time', () => { save.time = tod.current; writeSave(save); });
 const missions = createMissions({ scene, net, hud, audio, save, data, getTime: () => tod.current });
 input.on('interact', () => missions.interact(car));
 const traffic = createTraffic(scene, net);
+const hunt = createNokenHunt({ scene, net, data, hud, audio, save });
 const life = createLife(scene, net, data);
 input.on('horn', (on) => audio.horn(on));
 const unlockAudio = () => audio.unlock();
@@ -138,7 +140,7 @@ const renderPause = () => {
   muteBtn.textContent = 'Suara: ' + (save.muted ? 'Mati' : 'Nyala');
   vol.value = save.volume;
   const avg = save.delivered ? (save.starsSum / save.delivered).toFixed(1).replace('.', ',') : '–';
-  pauseEl.querySelector('.stats').innerHTML = `Uang: <b>Rp ${save.money.toLocaleString('id-ID')}</b><br>Antaran selesai: <b>${save.delivered}</b> · Rata-rata bintang: <b>${avg}</b>`;
+  pauseEl.querySelector('.stats').innerHTML = `Uang: <b>Rp ${save.money.toLocaleString('id-ID')}</b><br>Antaran selesai: <b>${save.delivered}</b> · Rata-rata bintang: <b>${avg}</b><br>Paket NOKEN.ID: <b>${save.nokenRuns}</b> · Noken ditemukan: <b>${hunt.found}/${NOKEN_TOTAL}</b>`;
 };
 const setPause = (on) => {
   if ($('#loading').style.display !== 'none') return;
@@ -150,6 +152,19 @@ const setPause = (on) => {
 input.on('pause', () => setPause(!paused));
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); });
 pauseEl.querySelector('[data-act="resume"]').addEventListener('click', () => setPause(false));
+
+// Bagikan: menu bagikan bawaan HP bila ada, kalau tidak salin link ke clipboard.
+$('#share').addEventListener('click', async (e) => {
+  e.currentTarget.blur();
+  const url = location.origin + location.pathname, text = 'Ayo jalan-jalan keliling Merauke naik Hilux! 🚙🌴';
+  try {
+    if (navigator.share) return await navigator.share({ title: document.title, text, url });
+    await navigator.clipboard.writeText(url);
+    hud.toast('Link game disalin. Tempel ke WhatsApp atau medsos!', 3);
+  } catch (err) {
+    if (err?.name !== 'AbortError') window.prompt('Salin link ini:', url); // clipboard diblokir
+  }
+});
 muteBtn.addEventListener('click', () => { save.muted = !save.muted; audio.setMuted(save.muted); writeSave(save); renderPause(); });
 vol.addEventListener('input', () => { save.volume = +vol.value; audio.setVolume(save.volume); writeSave(save); });
 
@@ -208,6 +223,7 @@ renderer.setAnimationLoop((now) => {
     if (p.hit) { car.x = p.x; car.z = p.z; car.applyHit(p.nx, p.nz); }
   }
   missions.update(dt, car, crashed);
+  if (started) hunt.update(dt, car);
   traffic.update(dt, car, audio);
   life.update(dt, car);
   audio.setEngine(car.speed / 25, input.state.throttle);
