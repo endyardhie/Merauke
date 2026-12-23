@@ -30,6 +30,8 @@ import { createNokenHunt, NOKEN_TOTAL } from './noken-hunt.js';
 import { createChat } from './chat.js';
 import { createLeaderboard } from './leaderboard.js';
 import { createTitle } from './title.js';
+import { createGarage } from './garage.js';
+import { item } from './shop.js';
 import { LINES, allClips, clipPath } from './voice-lines.js';
 import { enableOffline } from './pwa.js';
 
@@ -88,8 +90,9 @@ progress(1, 'Siap!');
 // Mulai di jalan dekat Masjid Raya.
 const isMain = (r) => /^(trunk|primary|secondary)$/.test(r.t);
 const start = net.nearest(LANDMARKS.masjid.x, LANDMARKS.masjid.z, 400, isMain) || net.nearest(LANDMARKS.masjid.x, LANDMARKS.masjid.z, 3000);
-const car = new CarPhysics(start.px, start.pz, start.heading);
-const carMesh = createCarMesh();
+const save = loadSave();
+const car = new CarPhysics(start.px, start.pz, start.heading, item('vehicle', save.vehicle));
+const carMesh = createCarMesh(save);
 scene.add(carMesh);
 const chase = new ChaseCamera(camera, carMesh);
 const effects = createEffects(scene, renderer, camera);
@@ -105,7 +108,6 @@ input.on('map', () => minimap.setFull(!minimap.isFull));
 const tod = createTimeOfDay(renderer, scene, sun, { nightUniform, nightMaterials: [...world.nightMaterials, ...landmarks.nightMaterials], lampPositions: world.lampPositions, carMesh, camera });
 input.on('time', () => hud.toast(TIME_LABEL[tod.next()], 2));
 const audio = createAudio();
-const save = loadSave();
 const weather = new Weather(save.weather);
 for (const t of ['pagi', 'malam', 'senja']) { tod.set(t, true); renderer.compile(scene, camera); } // siapkan semua shader sekarang supaya tidak tersendat saat ganti waktu; layar masuk = senja
 const title = createTitle({ camera, scene, car, carMesh });
@@ -158,28 +160,37 @@ startBtn.addEventListener('click', () => {
 
 // Menu jeda.
 let paused = false;
-const weatherBtn = $('#weather'), pauseEl = $('#pause'), muteBtn = pauseEl.querySelector('[data-act="mute"]'), vol = $('#volume');
+const garageBtn = $('#garageBtn'), weatherBtn = $('#weather'), pauseEl = $('#pause'), muteBtn = pauseEl.querySelector('[data-act="mute"]'), vol = $('#volume');
 const renderPause = () => {
   muteBtn.setAttribute('aria-checked', !save.muted);
-  vol.value = save.volume; weatherBtn.lastChild.textContent = WEATHER_LABEL[save.weather];
+  vol.value = save.volume; weatherBtn.lastChild.textContent = WEATHER_LABEL[save.weather]; garageBtn.querySelector('.val').textContent = car.spec.name;
   const avg = save.delivered ? (save.starsSum / save.delivered).toFixed(1).replace('.', ',') : '–';
   pauseEl.querySelector('.stats').innerHTML = [['Uang', 'Rp ' + save.money.toLocaleString('id-ID')], ['Antaran', save.delivered], ['Bintang', avg], ['Paket NOKEN.ID', save.nokenRuns], ['Noken', `${hunt.found}/${NOKEN_TOTAL}`]].map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('');
 };
 const setPause = (on) => {
-  if (!started) return;
-  if (paused === on) return;
+  if (!started || garage.on || paused === on) return;
   paused = on; pauseEl.hidden = !on; input.paused = on;
   input.releaseAll(); audio.setPaused(on);
   if (on) renderPause();
 };
-input.on('pause', () => setPause(!paused));
+const garage = createGarage({ scene, sun, camera, canvas, carMesh, save, tod, onClose(changed) {
+  car.spec = item('vehicle', save.vehicle); hud.setMoney(save.money); input.paused = false; audio.setPaused(false);
+  chase.apply(); if (changed) audio.crank();
+} });
+const openGarage = () => {
+  if (!started) return;
+  setPause(false); input.releaseAll(); input.paused = true; audio.setPaused(true);
+  car.speed = 0; car.lat = 0; chase.apply(false); garage.open(car);
+};
+garageBtn.addEventListener('click', openGarage); input.on('garage', openGarage);
+input.on('pause', () => (garage.on ? garage.close() : setPause(!paused)));
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); });
 pauseEl.querySelector('[data-act="resume"]').addEventListener('click', () => setPause(false));
 
 // Bagikan: menu bagikan bawaan HP bila ada, kalau tidak salin link ke clipboard.
 $('#share').addEventListener('click', async (e) => {
   e.currentTarget.blur();
-  const url = location.origin + location.pathname, text = 'Ayo jalan-jalan keliling Merauke naik Hilux!';
+  const url = location.origin + location.pathname, text = 'Ayo jalan-jalan keliling Merauke!';
   try {
     if (navigator.share) return await navigator.share({ title: document.title, text, url });
     await navigator.clipboard.writeText(url);
@@ -208,7 +219,7 @@ const shores = [...data.coast, ...data.water.filter((w) => w.river)].map((w) => 
 const keepDry = createWaterGuard(data, net, landmarks.decks); // Sungai Maro: hanya dermaga yang bisa dilewati
 function resolveBuildings(c) {
   keepDry(c);
-  const hit = collider.resolve(c.x, c.z, 1.6);
+  const hit = collider.resolve(c.x, c.z, c.spec.r);
   if (!hit.hit) return;
   const before = Math.abs(c.speed);
   c.x = hit.x; c.z = hit.z; c.applyHit(hit.nx, hit.nz);
@@ -229,6 +240,7 @@ function adaptQuality(dt) {
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.25, (now - last) / 1000); last = now; clock += dt;
   adaptQuality(dt);
+  if (garage.on) { garage.update(dt, car); renderer.render(scene, camera); return; }
   if (paused) { renderer.render(scene, camera); return; }
   if (!started) { syncCar(carMesh, car, 0, 0, dt); tod.update(dt, car.x, car.z); world.update(dt, car.x, car.z); title.update(dt); renderer.render(scene, camera); return; }
   input.update(dt);
@@ -243,7 +255,7 @@ renderer.setAnimationLoop((now) => {
   for (let i = 0; i <= traffic.agents.length; i++) {
     const a = traffic.agents[i] || deer;
     if (!a || (a.alive === false)) continue;
-    const p = pushCircle(car.x, car.z, 1.6, a.x, a.z, a === deer ? 0.9 : a.r);
+    const p = pushCircle(car.x, car.z, car.spec.r, a.x, a.z, a === deer ? 0.9 : a.r);
     if (!p.hit) continue;
     const before = Math.abs(car.speed);
     car.x = p.x; car.z = p.z; car.applyHit(p.nx, p.nz);
@@ -251,7 +263,7 @@ renderer.setAnimationLoop((now) => {
   }
   for (const w of life.people) { // warga: mobil tertahan, tanpa bunyi tabrakan
     if (!w.alive) continue;
-    const p = pushCircle(car.x, car.z, 1.6, w.x, w.z, 0.4);
+    const p = pushCircle(car.x, car.z, car.spec.r, w.x, w.z, 0.4);
     if (p.hit) { car.x = p.x; car.z = p.z; car.applyHit(p.nx, p.nz); }
   }
   missions.update(dt, car, crashed);
@@ -260,10 +272,10 @@ renderer.setAnimationLoop((now) => {
   signals.update(dt);
   traffic.update(dt, car, audio);
   life.update(dt, car, weather.rain);
-  audio.drive(dt, car.box, car.speed, Math.abs(car.speed) > 8 ? car.slip : 0, offRoad, weather.wet);
+  audio.drive(dt, car.box, car.speed, Math.abs(car.speed) > 8 ? car.slip : 0, offRoad, weather.wet, car.spec.sound);
   audio.traffic(traffic.agents, car);
   audio.ambience(dt, tod.nightLevel, shore, car.speed, weather.rain);
-  audio.rain(weather.rain, chase.cabin, carMesh.userData.cockpit.wipe);
+  audio.rain(weather.rain, chase.cabin && carMesh.userData.closed, carMesh.userData.cockpit.wipe);
   [car.x, car.z] = clampToBounds(car.x, car.z);
   if ((roadCheck -= dt) <= 0) {
     roadCheck = 0.2;
@@ -295,4 +307,4 @@ renderer.setAnimationLoop((now) => {
   landmarks.update(dt, tod.nightLevel);
   renderer.render(scene, camera);
 });
-window.__game = { car, net, renderer, scene, data, camera, tod, audio, hud, missions, traffic, life, signals, weather };
+window.__game = { car, net, renderer, scene, data, camera, tod, audio, hud, missions, traffic, life, signals, weather, garage, save, carMesh, chase };

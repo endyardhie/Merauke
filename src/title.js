@@ -6,7 +6,8 @@ export const TITLE_VIEW = {
 export function createTitle({ camera, scene, car, carMesh }) {
   let t = 0;
   const c = Math.cos(car.heading), s = Math.sin(car.heading);
-  const at = ([x, y, z]) => [car.x + x * c + z * s, y, car.z - x * s + z * c]; // titik relatif terhadap mobil
+  const size = Math.max(0.6, carMesh.userData.size[0] / 5.4); // motor didekati, truk dijauhi
+  const at = ([x, y, z]) => [car.x + (x * c + z * s) * size, y * size, car.z + (z * c - x * s) * size]; // titik relatif terhadap mobil
   const fov = camera.fov;
   return {
     update(dt) {

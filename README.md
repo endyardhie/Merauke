@@ -104,6 +104,17 @@ Tapi kalau ingin sambil "narik", carilah **pilar cahaya kuning** di tepi jalan. 
 
 Penumpangnya ramah: *"Selamat sore, Pace Sopir. Tolong antar saya ke Pantai Lampu Satu, ya."* 😄
 
+### 🏠 Garasi: tempat uangnya dipakai
+Buka **Jeda → Garasi** (atau tekan **B**). Kendaraannya bisa diputar, dan semua barang bisa dilihat dulu sebelum dibeli.
+
+| | Kendaraan | Harga | Rasanya |
+|:---:|---|---|---|
+| 🛻 | **Pikap** | gratis | Serbabisa, 90 km/jam |
+| 🛵 | **Motor** | Rp 40.000 | Paling lincah, rebah saat menikung, 100 km/jam |
+| 🚚 | **Truk** | Rp 120.000 | Besar dan pelan, 72 km/jam, tapi upah antar **50% lebih besar** |
+
+Ada juga 9 warna cat dan 4 model velg yang berlaku untuk semua kendaraan. Belanja tidak menurunkan peringkat, karena papan 10 besar menghitung uang ditambah isi garasi.
+
 ---
 
 ## 🔊 Tanpa Musik, Cuma Suara Kota
@@ -131,6 +142,7 @@ Sengaja **tidak ada musik**. Yang terdengar hanya suara-suara yang memang ada di
 | **M** | Buka peta besar |
 | **T** | Ganti waktu |
 | **G** | Ganti cuaca: otomatis, hujan, atau cerah |
+| **B** | Buka garasi |
 | **C** | Ganti kamera: dekat, jauh, atau **dari kursi sopir** |
 | **R** | Kembali ke jalan kalau nyasar atau nyangkut |
 | **P** | Istirahat (jeda) |

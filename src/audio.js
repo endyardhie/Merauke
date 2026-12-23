@@ -112,10 +112,10 @@ export function createAudio() {
     },
     crank() { if (ctx) engine.crank(); }, // starter, lalu mesin hidup
     // Suara berkendara tiap frame. v: m/s.
-    drive(dt, box, v, slip, offRoad, wet = 0) {
+    drive(dt, box, v, slip, offRoad, wet, sound) {
       if (!ready()) return;
       const t = ctx.currentTime, k = Math.min(1, Math.abs(v) / 25);
-      engine.set(box, dt);
+      engine.set(box, dt, sound);
       skid.gain.setTargetAtTime(Math.min(1, slip) * (offRoad ? 0.05 : 0.22) * (1 - 0.75 * wet), t, 0.05); // ban di jalan basah hampir tidak berdecit
       wetTyre.gain.setTargetAtTime(offRoad ? 0 : wet * k ** 1.3 * 0.2, t, 0.12); // desis air tergilas
       wind.gain.setTargetAtTime(k ** 2 * 0.2, t, 0.2);

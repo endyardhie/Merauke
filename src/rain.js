@@ -34,7 +34,7 @@ export function createReflections(scene, lamps) {
       U.uStreet.value = wet * night * 0.55; U.uCars.value = wet * Math.max(night, rain * 0.32); mesh.visible = U.uCars.value > 0.02; if (!mesh.visible) return;
       let k = 0; const e = camera.position;
       const add = (x, z, h, side, back, y, r, gr, b) => { if (k >= MOVING) return; const s = Math.sin(h), c = Math.cos(h), i = (n + k++) * 3; pos.set([x + side * c + back * s, y, z - side * s + back * c], i); col.set([r, gr, b], i); };
-      const glow = brake > 0 ? 1 : 0.5; for (const s of [-0.84, 0.84]) add(car.x, car.z, car.heading, s, 2.6, 1.2, glow, glow * 0.1, glow * 0.04);
+      const glow = brake > 0 ? 1 : 0.5, [tx, ty, tz] = car.spec.tail; for (const s of [-tx, tx]) add(car.x, car.z, car.heading, s, tz, ty, glow, glow * 0.1, glow * 0.04);
       for (const a of agents) {
         if (!a.alive || a.kind.edge) continue; // sepeda tanpa lampu
         const behind = (a.x - e.x) * -Math.sin(a.h) + (a.z - e.z) * -Math.cos(a.h) > 0, len = a.bike ? 0.9 : a.r * 1.15;
@@ -47,17 +47,17 @@ export function createReflections(scene, lamps) {
 }
 
 export function createRain(scene, renderer, camera, density = 1) {
-  const U = { uCam: { value: new THREE.Vector3() }, uTint: { value: new THREE.Color() }, uAmt: { value: 0 }, uFall: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(0, -1, 0) }, uLen: { value: 0.3 }, uPx: { value: 0.002 }, uCar: { value: new THREE.Matrix4() }, uBeam: { value: 0 }, uT: { value: 0 }, uScale: { value: 500 } };
+  const U = { uCam: { value: new THREE.Vector3() }, uTint: { value: new THREE.Color() }, uAmt: { value: 0 }, uFall: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(0, -1, 0) }, uLen: { value: 0.3 }, uPx: { value: 0.002 }, uCar: { value: new THREE.Matrix4() }, uDry: { value: new THREE.Vector3() }, uBeam: { value: 0 }, uT: { value: 0 }, uScale: { value: 500 } };
   const n = Math.round(3800 * density), rnd = (k) => new THREE.InstancedBufferAttribute(Float32Array.from({ length: n * k }, Math.random), k);
   const g = new THREE.InstancedBufferGeometry(); g.instanceCount = n;
   g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 2, 1, 3]); g.setAttribute('seed', rnd(4));
   const streaks = new THREE.Mesh(g, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: U,
-    vertexShader: `${HEAD} attribute vec4 seed; uniform vec3 uFall, uDir; uniform float uLen, uPx, uBeam; uniform mat4 uCar; varying float vA, vX, vLit;
+    vertexShader: `${HEAD} attribute vec4 seed; uniform vec3 uFall, uDir, uDry; uniform float uLen, uPx, uBeam; uniform mat4 uCar; varying float vA, vX, vLit;
       void main(){
         vec3 p = wrap(seed.xyz * vec3(${BOX.map((v) => v.toFixed(1))}) + uFall, vec3(${BOX.map((v) => v.toFixed(1))}));
         vec3 L = (uCar * vec4(p, 1.0)).xyz; // koordinat mobil: tidak hujan di dalam kabin
-        bool gone = seed.w > uAmt || p.y < 0.1 || (abs(L.x) < 1.0 && L.z > -1.35 && L.z < 1.4 && L.y < 1.95);
+        bool gone = seed.w > uAmt || p.y < 0.1 || (abs(L.x) < 1.0 && L.z > uDry.x && L.z < uDry.y && L.y < uDry.z);
         vec4 a = viewMatrix * vec4(p, 1.0), b = viewMatrix * vec4(p + uDir * uLen * (0.7 + 0.6 * fract(seed.w * 91.0)), 1.0);
         float d = -a.z; vec3 side = normalize(cross(b.xyz - a.xyz, a.xyz) + 1e-5);
         vec4 q = mix(a, b, position.y); q.xyz += side * position.x * max(0.0035, uPx * d * 0.6);
@@ -98,7 +98,7 @@ export function createRain(scene, renderer, camera, density = 1) {
       rel.set(wx - rel.x, -FALL - rel.y, wz - rel.z); // hujan tampak miring ke arah mobil saat melaju
       U.uLen.value = Math.min(0.75, rel.length() * 0.026); U.uDir.value.copy(rel).normalize();
       const H = renderer.getDrawingBufferSize(size).y, tan = Math.tan(camera.fov * Math.PI / 360); U.uPx.value = 2 * tan / H; U.uScale.value = H / (2 * tan);
-      U.uCar.value.copy(carMesh.matrixWorld).invert(); U.uBeam.value = night > 0.3 ? 0.9 * night : 0;
+      U.uCar.value.copy(carMesh.matrixWorld).invert(); U.uDry.value.fromArray(carMesh.userData.dry); U.uBeam.value = night > 0.3 ? 0.9 * night : 0;
       U.uTint.value.copy(scene.fog.color).multiplyScalar(1.5).addScalar(0.035);
     },
   };

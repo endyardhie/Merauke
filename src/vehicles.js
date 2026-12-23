@@ -1,6 +1,7 @@
 // Pembuat bodi kendaraan melengkung dari profil samping: lengkung roda, tepi membulat, kaca miring, velg. Depan = -Z.
 import * as THREE from 'three';
-import { B } from './parts.js';
+import { B, personParts } from './parts.js';
+import { SHOP } from './shop.js';
 
 export const S = { paint: [0.28, 0.25, 0], glass: [0.05, 0.85, 0], rubber: [0.9, 0, 0], trim: [0.6, 0.1, 0], chrome: [0.18, 1, 0], head: [0.08, 0.3, 9], tail: [0.2, 0.1, 5], plate: [0.5, 0, 0] };
 const GLASS = 0x2b343b, BLACK = 0x101012, TRIM = 0x26272a, CHROME = 0xd4d7db;
@@ -98,16 +99,17 @@ export function bodyParts(sp, paint) {
   return { parts: out, warp };
 }
 
-export function wheelParts(r, w, side, seg = 18) {
+// rim: gaya velg dari shop.js.
+export function wheelParts(r, w, side, seg = 18, { spokes, fat, color, lip } = SHOP.wheel[0]) {
   const h = w / 2, rim = r * 0.66, P = (x, y) => new THREE.Vector2(x, y), out = [];
   const tyre = new THREE.LatheGeometry([P(rim, -h), P(r * 0.93, -h), P(r, -h * 0.72), P(r, h * 0.72), P(r * 0.93, h), P(rim, h), P(rim * 0.97, h * 0.4)], seg);
   out.push({ geo: tyre, color: 0x151516, surf: S.rubber, rz: Math.PI / 2 });
   const inn = new THREE.CylinderGeometry(rim, rim, 0.02, seg); out.push({ geo: inn, color: 0x1b1c1e, surf: S.trim, rz: Math.PI / 2, x: side * h * 0.1 });
-  out.push({ geo: new THREE.TorusGeometry(rim * 0.96, r * 0.045, seg > 20 ? 5 : 3, seg), color: CHROME, surf: S.chrome, ry: Math.PI / 2, x: side * h * 0.92 });
-  out.push({ geo: new THREE.CylinderGeometry(r * 0.15, r * 0.17, 0.05, 10), color: CHROME, surf: S.chrome, rz: Math.PI / 2, x: side * h * 0.8 });
-  for (let i = 0; i < 6; i++) { // jari-jari velg
-    const a = i / 6 * Math.PI * 2, g = B(0.035, rim * 0.86, r * 0.17); g.translate(0, rim * 0.5, 0); g.rotateX(a);
-    out.push({ geo: g, color: CHROME, surf: S.chrome, x: side * h * 0.76 });
+  out.push({ geo: new THREE.TorusGeometry(rim * 0.96, r * 0.045, seg > 20 ? 5 : 3, seg), color: lip, surf: S.chrome, ry: Math.PI / 2, x: side * h * 0.92 });
+  out.push({ geo: new THREE.CylinderGeometry(r * 0.15, r * 0.17, 0.05, 10), color, surf: S.chrome, rz: Math.PI / 2, x: side * h * 0.8 });
+  for (let i = 0; i < spokes; i++) { // jari-jari velg
+    const a = i / spokes * Math.PI * 2, g = B(0.035, rim * 0.86, r * fat); g.translate(0, rim * 0.5, 0); g.rotateX(a);
+    out.push({ geo: g, color, surf: S.chrome, x: side * h * 0.76 });
   }
   return out;
 }
@@ -142,3 +144,48 @@ export const bedParts = (paint) => [
   { geo: rbox(1.72, 0.04, 0.12, 0.015), color: TRIM, surf: S.trim, y: 1.53, z: 2.56 },
   { geo: B(1.64, 0.03, 1.5), color: TRIM, surf: S.trim, y: 1.13, z: 1.78 },
 ];
+
+const TRUCK = { L: 2.0, W: 1.96, y0: 0.55, r: 0.45, arches: [-0.2], nose: 1.25, hood: 1.38, cowl: [-0.72, 1.45], deck: 1.45, tail: 1.35, belt: 1.42, posts: [], cabin: [[-0.95, 1.36], [-0.62, 2.18], [0.9, 2.2], [0.98, 1.36]], tumble: 0.06 };
+// Truk boks: kabin melengkung + boks bergaris. Roda terpisah.
+export function truckParts(cab, box) {
+  const at = (parts, z) => parts.map((p) => ({ ...p, z: (p.z || 0) + z }));
+  return [
+    ...at(bodyParts(TRUCK, cab).parts, -2.4), ...at(faceParts(TRUCK, { grille: [1.0, 0.2], bumper: TRIM, head: [0.92, 0.2], tail: [0.8, 0.01, 0.01], plateY: 0.8 }), -2.4),
+    { geo: rbox(2.2, 2.2, 4.5, 0.04), color: box, surf: [0.55, 0.1, 0], y: 2.05, z: 0.95 },
+    ...Array.from({ length: 9 }, (_, i) => ({ geo: B(2.23, 2.05, 0.05), color: box, surf: [0.55, 0.1, 0], y: 2.05, z: -1.05 + i * 0.5 })),
+    { geo: B(0.9, 0.22, 6.4), color: 0x1a1a1c, surf: S.trim, y: 0.72, z: 0 },
+    { geo: B(2.1, 0.12, 0.1), color: TRIM, surf: S.trim, y: 0.62, z: 3.15 },
+    ...[-1, 1].map((s) => ({ geo: B(0.22, 0.12, 0.04), color: 0xa80f12, surf: S.tail, x: s * 0.88, y: 0.8, z: 3.2 })),
+  ];
+}
+
+// Motor + pengendara berhelm (kepala polos tanpa wajah). Roda terpisah.
+export const MOTOR_WHEELS = [-0.66, 0.62];
+const limb = (a, b, r, color) => { // lengan: kapsul dari titik a ke b
+  const p = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(p), g = new THREE.CapsuleGeometry(r, d.length(), 3, 8);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()));
+  return { geo: g, color, x: p.x + d.x / 2, y: p.y + d.y / 2, z: p.z + d.z / 2 };
+};
+export function motorParts(paint, rider, helmet) {
+  const person = personParts({ ...rider, hat: null, skirt: false, noken: null }, 0, 0.02, 0.12), skin = person[5].color, two = (f) => [-1, 1].flatMap(f);
+  return [
+    { geo: rbox(0.26, 0.26, 0.95, 0.08), color: paint, surf: S.paint, y: 0.6, z: 0.16, rx: -0.12 },   // bodi samping
+    { geo: rbox(0.3, 0.1, 0.72, 0.045), color: BLACK, surf: S.trim, y: 0.8, z: 0.24 },                // jok
+    { geo: rbox(0.34, 0.5, 0.12, 0.05), color: paint, surf: S.paint, y: 0.66, z: -0.42, rx: 0.32 },   // tameng depan
+    { geo: rbox(0.14, 0.05, 0.42, 0.02), color: paint, surf: S.paint, y: 0.6, z: -0.66, rx: 0.1 },    // spakbor
+    { geo: rbox(0.15, 0.04, 0.42, 0.02), color: BLACK, surf: S.trim, y: 0.62, z: 0.6, rx: -0.12 },
+    { geo: new THREE.CylinderGeometry(0.025, 0.025, 0.5, 6), color: 0xc9ccd1, surf: S.chrome, y: 0.5, z: -0.6, rx: 0.3 },
+    { geo: rbox(0.3, 0.2, 0.18, 0.06), color: paint, surf: S.paint, y: 0.98, z: -0.5 },               // batok lampu
+    { geo: new THREE.CylinderGeometry(0.018, 0.018, 0.66, 6), color: BLACK, surf: S.trim, y: 1.04, z: -0.42, rz: Math.PI / 2 },
+    { geo: B(0.17, 0.1, 0.05), color: 0xf4f7ff, surf: S.head, y: 0.98, z: -0.6 },
+    { geo: B(0.15, 0.06, 0.04), color: 0xa80f12, surf: S.tail, y: 0.72, z: 0.66 },
+    { geo: new THREE.CylinderGeometry(0.04, 0.05, 0.5, 8), color: 0x8a8d91, surf: S.chrome, x: 0.16, y: 0.36, z: 0.5, rx: Math.PI / 2 },
+    ...two((s) => [{ geo: B(0.1, 0.07, 0.02), color: BLACK, surf: S.glass, x: s * 0.3, y: 1.2, z: -0.42 }, { geo: new THREE.CylinderGeometry(0.008, 0.008, 0.16, 5), color: BLACK, surf: S.trim, x: s * 0.3, y: 1.11, z: -0.42 }]), // spion
+    ...person.filter((_, i) => i === 2 || i > 6), // badan, leher, kepala; kaki dan lengan dalam posisi menyetir di bawah
+    ...two((s) => [limb([s * 0.24, 1.36, 0.1], [s * 0.33, 1.14, -0.12], 0.06, rider.shirt), limb([s * 0.33, 1.14, -0.12], [s * 0.27, 1.07, -0.38], 0.05, rider.shirt), { geo: new THREE.SphereGeometry(0.055, 8, 6), color: skin, x: s * 0.27, y: 1.05, z: -0.42 }]),
+    ...two((s) => [{ geo: new THREE.CapsuleGeometry(0.08, 0.36, 3, 8), color: rider.pants, x: s * 0.15, y: 0.88, z: -0.08, rx: Math.PI / 2 }]), // paha
+    ...two((s) => [{ geo: new THREE.CapsuleGeometry(0.06, 0.38, 3, 8), color: rider.pants, x: s * 0.17, y: 0.6, z: -0.26 }]),   // betis
+    { geo: new THREE.SphereGeometry(0.175, 14, 12), color: helmet, surf: S.paint, y: 1.71, z: 0.13 },
+    { geo: new THREE.SphereGeometry(0.178, 16, 5, Math.PI * 1.08, Math.PI * 0.84, 1.2, 0.62), color: BLACK, surf: S.glass, y: 1.71, z: 0.128 }, // kaca helm gelap menutup wajah
+  ];
+}

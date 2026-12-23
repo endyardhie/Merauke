@@ -2,16 +2,15 @@
 import * as THREE from 'three';
 import { lanePoint, inFront, yields } from './lane.js';
 import { mergeParts, vertexMat, B, pick, personParts, randomPersonOpts } from './parts.js';
-import { S, PICKUP, TRIM_COLOR, bodyParts, faceParts, bedParts, wheelSet, wheelParts, rbox } from './vehicles.js';
+import { S, PICKUP, TRIM_COLOR, MOTOR_WHEELS, bodyParts, faceParts, bedParts, truckParts, motorParts, wheelSet, wheelParts } from './vehicles.js';
 import { contactShadow, ROAD_Y } from './car.js';
 export { mergeParts };
 
 // Bentuk kendaraan dari profil samping (vehicles.js), satu geometri per model. Depan = -Z.
-const BLACK = 0x141416, HEAD = 0xf4f7ff, wheelGeo = (r, w) => new THREE.CylinderGeometry(r, r, w, 16);
+const BLACK = 0x141416;
 const SEDAN = { L: 4.45, W: 1.76, y0: 0.2, r: 0.32, arches: [-1.36, 1.34], nose: 0.66, hood: 0.76, cowl: [-0.72, 0.93], deck: 0.97, tail: 0.86, belt: 0.92, posts: [0.22], cabin: [[-0.92, 0.88], [-0.1, 1.42], [0.86, 1.42], [1.66, 0.92]], tumble: 0.26 };
 const MPV = { L: 4.4, W: 1.72, y0: 0.24, r: 0.32, arches: [-1.4, 1.32], nose: 0.78, hood: 0.92, cowl: [-1.12, 1.04], deck: 1.04, tail: 0.95, belt: 1.02, posts: [-0.12, 0.98], cabin: [[-1.32, 0.98], [-0.5, 1.68], [1.78, 1.66], [2.14, 0.98]], tumble: 0.18 };
 const VAN = { L: 4.3, W: 1.68, y0: 0.26, r: 0.32, arches: [-1.42, 1.3], nose: 0.95, hood: 1.06, cowl: [-1.72, 1.13], deck: 1.12, tail: 1.02, belt: 1.12, posts: [-0.85, 0.2, 1.2], cabin: [[-1.98, 1.06], [-1.38, 1.9], [1.94, 1.9], [2.12, 1.06]], tumble: 0.1 };
-const TRUCK = { L: 2.0, W: 1.96, y0: 0.55, r: 0.45, arches: [-0.2], nose: 1.25, hood: 1.38, cowl: [-0.72, 1.45], deck: 1.45, tail: 1.35, belt: 1.42, posts: [], cabin: [[-0.95, 1.36], [-0.62, 2.18], [0.9, 2.2], [0.98, 1.36]], tumble: 0.06 };
 
 const sedanGeo = (paint) => mergeParts([...bodyParts(SEDAN, paint).parts, ...faceParts(SEDAN, { grille: [0.56, 0.12], bumper: paint, head: [0.66, 0.13], tail: [0.82, 0.13, 0.34], plateY: 0.62 }), ...wheelSet(0.32, 0.21, 0.77, SEDAN.arches)]);
 const mpvGeo = (paint) => mergeParts([...bodyParts(MPV, paint).parts, ...faceParts(MPV, { grille: [0.68, 0.16], bumper: paint, head: [0.8, 0.16], tail: [1.0, 0.34, 0.16], plateY: 0.72 }), ...wheelSet(0.32, 0.21, 0.75, MPV.arches)]);
@@ -22,42 +21,8 @@ const vanGeo = (paint, stripe) => {
   return mergeParts([...parts, ...[-1, 1].map((s) => ({ geo: B(0.012, 0.12, 3.4), color: stripe, surf: S.paint, x: s * (warp(VAN.W / 2, 0.9, 0) + 0.004), y: 0.9 })),
     ...faceParts(VAN, { grille: [0.72, 0.12], bumper: TRIM_COLOR, head: [0.84, 0.17], tail: [0.95, 0.3, 0.13], plateY: 0.66 }), ...wheelSet(0.32, 0.2, 0.74, VAN.arches)]);
 };
-// Truk boks: kabin melengkung + boks bergaris.
-function truckGeo(cab, box) {
-  const at = (parts, z) => parts.map((p) => ({ ...p, z: (p.z || 0) + z }));
-  return mergeParts([
-    ...at(bodyParts(TRUCK, cab).parts, -2.4), ...at(faceParts(TRUCK, { grille: [1.0, 0.2], bumper: TRIM_COLOR, head: [0.92, 0.2], tail: [0.8, 0.01, 0.01], plateY: 0.8 }), -2.4),
-    { geo: rbox(2.2, 2.2, 4.5, 0.04), color: box, surf: [0.55, 0.1, 0], y: 2.05, z: 0.95 },
-    ...Array.from({ length: 9 }, (_, i) => ({ geo: B(2.23, 2.05, 0.05), color: box, surf: [0.55, 0.1, 0], y: 2.05, z: -1.05 + i * 0.5 })),
-    { geo: B(0.9, 0.22, 6.4), color: 0x1a1a1c, surf: S.trim, y: 0.72, z: 0 },
-    { geo: B(2.1, 0.12, 0.1), color: TRIM_COLOR, surf: S.trim, y: 0.62, z: 3.15 },
-    ...[-1, 1].map((s) => ({ geo: B(0.22, 0.12, 0.04), color: 0xa80f12, surf: S.tail, x: s * 0.88, y: 0.8, z: 3.2 })),
-    ...wheelSet(0.45, 0.28, 0.86, [-2.6, 1.9]),
-  ]);
-}
-
-// Motor + pengendara berhelm (kepala polos tanpa wajah).
-function motorGeo(paint, rider, helmet) {
-  return mergeParts([
-    ...[-0.66, 0.62].flatMap((z) => wheelParts(0.29, 0.1, 1, 12).map((p) => ({ ...p, y: 0.29, z }))),
-    { geo: rbox(0.26, 0.26, 0.95, 0.08), color: paint, surf: S.paint, y: 0.6, z: 0.16, rx: -0.12 },   // bodi samping
-    { geo: rbox(0.3, 0.1, 0.72, 0.045), color: BLACK, surf: S.trim, y: 0.8, z: 0.24 },                // jok
-    { geo: rbox(0.34, 0.5, 0.12, 0.05), color: paint, surf: S.paint, y: 0.66, z: -0.42, rx: 0.32 },   // tameng depan
-    { geo: rbox(0.14, 0.05, 0.42, 0.02), color: paint, surf: S.paint, y: 0.6, z: -0.66, rx: 0.1 },    // spakbor
-    { geo: new THREE.CylinderGeometry(0.025, 0.025, 0.5, 6), color: 0xc9ccd1, surf: S.chrome, y: 0.5, z: -0.6, rx: 0.3 },
-    { geo: rbox(0.3, 0.2, 0.18, 0.06), color: paint, surf: S.paint, y: 0.98, z: -0.5 },               // batok lampu
-    { geo: new THREE.CylinderGeometry(0.018, 0.018, 0.66, 6), color: BLACK, surf: S.trim, y: 1.04, z: -0.42, rz: Math.PI / 2 },
-    { geo: B(0.17, 0.1, 0.05), color: HEAD, surf: S.head, y: 0.98, z: -0.6 },
-    { geo: B(0.15, 0.06, 0.04), color: 0xa80f12, surf: S.tail, y: 0.72, z: 0.66 },
-    { geo: new THREE.CylinderGeometry(0.04, 0.05, 0.5, 8), color: 0x8a8d91, surf: S.chrome, x: 0.16, y: 0.36, z: 0.5, rx: Math.PI / 2 },
-    ...[-1, 1].map((s) => ({ geo: B(0.1, 0.07, 0.02), color: BLACK, surf: S.glass, x: s * 0.3, y: 1.2, z: -0.42 })),
-    ...personParts({ ...rider, hat: null, skirt: false, noken: null }, 0, 0.02, 0.12).filter((_, i) => i > 1), // badan tanpa 2 kaki berdiri
-    ...[-1, 1].map((s) => ({ geo: new THREE.CapsuleGeometry(0.08, 0.36, 3, 8), color: rider.pants, x: s * 0.15, y: 0.88, z: -0.08, rx: Math.PI / 2 })), // paha
-    ...[-1, 1].map((s) => ({ geo: new THREE.CapsuleGeometry(0.06, 0.38, 3, 8), color: rider.pants, x: s * 0.17, y: 0.6, z: -0.26 })),   // betis
-    { geo: new THREE.SphereGeometry(0.175, 14, 12), color: helmet, surf: S.paint, y: 1.71, z: 0.13 },
-    { geo: new THREE.SphereGeometry(0.178, 12, 5, Math.PI * 1.2, Math.PI * 0.6, 1.25, 0.6), color: BLACK, surf: S.glass, y: 1.71, z: 0.128 }, // kaca helm gelap menutup wajah
-  ]);
-}
+const truckGeo = (cab, box) => mergeParts([...truckParts(cab, box), ...wheelSet(0.45, 0.28, 0.86, [-2.6, 1.9])]);
+const motorGeo = (paint, rider, helmet) => mergeParts([...motorParts(paint, rider, helmet), ...MOTOR_WHEELS.flatMap((z) => wheelParts(0.29, 0.1, 1, 12).map((p) => ({ ...p, y: 0.29, z })))]);
 
 // Sepeda + pengendara.
 function bicycleGeo(frame, rider) {

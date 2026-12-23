@@ -49,19 +49,19 @@ export function createEngine(ctx, out, noise) {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.stop(t + dur + 0.05);
   };
   return {
-    // box: Gearbox (rpm, load, gear, shifting)
-    set(box, dt) {
+    // box: Gearbox (rpm, load, gear, shifting); sound: watak mesin dari shop.js
+    set(box, dt, { pitch, knock: tick, turbo: spool }) {
       const t = ctx.currentTime, r = box.rpm / REF, k = Math.min(1, box.rpm / 3600), was = boost;
       load += (box.load - load) * (1 - Math.exp(-dt * 11));
       boost += (box.load * Math.max(0, k - 0.3) * 1.45 - boost) * (1 - Math.exp(-dt * (box.load > 0.2 ? 2.2 : 7)));
       const wob = 1 + (Math.random() - 0.5) * 0.012 * (1.3 - k); // putaran langsam sedikit goyah
-      for (const s of [sEx, sKn]) s.playbackRate.setTargetAtTime(r * wob, t, 0.025);
+      for (const s of [sEx, sKn]) s.playbackRate.setTargetAtTime(r * pitch * wob, t, 0.025);
       lpEx.frequency.setTargetAtTime(520 + 500 * k + 2300 * load * (0.35 + k), t, 0.05);
       gEx.gain.setTargetAtTime(0.125 + 0.05 * k + 0.13 * load, t, 0.05);
-      gKn.gain.setTargetAtTime(0.12 + 0.03 * k + 0.13 * load, t, 0.05);
+      gKn.gain.setTargetAtTime((0.12 + 0.03 * k + 0.13 * load) * tick, t, 0.05);
       fIn.frequency.setTargetAtTime(280 + box.rpm * 0.22, t, 0.05); gIn.gain.setTargetAtTime(0.006 + 0.09 * load * k, t, 0.06);
-      turbo.frequency.setTargetAtTime(1500 + 3600 * boost, t, 0.06); gTu.gain.setTargetAtTime(0.0055 * boost * boost, t, 0.06);
-      if (box.gear !== last) { const up = box.gear > last; last = box.gear; puff(150, up ? 0.16 : 0.09, 0.13, 'lowpass'); if (up && was > 0.35) puff(2600, 0.03 * was, 0.22); }
+      turbo.frequency.setTargetAtTime(1500 + 3600 * boost, t, 0.06); gTu.gain.setTargetAtTime(0.0055 * boost * boost * spool, t, 0.06);
+      if (box.gear !== last) { const up = box.gear > last; last = box.gear; puff(150, up ? 0.16 : 0.09, 0.13, 'lowpass'); if (up && spool && was > 0.35) puff(2600, 0.03 * was, 0.22); }
     },
     // Dinyalakan: starter berputar, lalu mesin hidup.
     crank() {

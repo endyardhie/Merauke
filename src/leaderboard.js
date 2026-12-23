@@ -1,8 +1,9 @@
-// Papan peringkat 10 besar (uang terbanyak). Pemain ikut dengan mengisi nama; setelah itu
+// Papan peringkat 10 besar (uang + isi garasi). Pemain ikut dengan mengisi nama; setelah itu
 // uangnya dikirim otomatis tiap bertambah (paling cepat tiap 15 detik).
 import { firebaseEnabled, use, release } from './firebase.js';
 import { cleanName } from './chat-filter.js';
 import { topTen, shouldReport } from './board.js';
+import { wealth } from './shop.js';
 
 const NAME_KEY = 'merauke-board-name';
 const store = { get: (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* diblokir */ } } };
@@ -16,12 +17,12 @@ export function createLeaderboard({ save }) {
   if (!firebaseEnabled) return noop;
   btn.hidden = false;
 
-  let name = store.get(NAME_KEY), sent = save.money, lastAt = 0, sending = false, unsub = null;
+  let name = store.get(NAME_KEY), sent = wealth(save), lastAt = 0, sending = false, unsub = null;
   nameIn.value = name || store.get('merauke-chat-name');
   joinBtn.textContent = name ? 'Ganti nama' : 'Ikut';
 
   const note = (text) => { mine.textContent = text; };
-  const showMine = () => note(name ? `Kamu ikut sebagai "${name}" · uangmu ${rp(save.money)}` : `Uangmu ${rp(save.money)}. Isi nama lalu tekan Ikut untuk masuk papan skor.`);
+  const showMine = () => note(name ? `Kamu ikut sebagai "${name}" · kekayaanmu ${rp(wealth(save))}` : `Kekayaanmu ${rp(wealth(save))}. Isi nama lalu tekan Ikut untuk masuk papan skor.`);
   const render = (rows) => {
     list.textContent = '';
     if (!rows.length) { const li = document.createElement('li'); li.className = 'sys'; li.textContent = 'Belum ada yang ikut. Jadilah yang pertama!'; list.append(li); }
@@ -36,7 +37,7 @@ export function createLeaderboard({ save }) {
   const send = async () => {
     if (sending) return;
     sending = true; lastAt = Date.now();
-    const score = save.money;
+    const score = wealth(save);
     try {
       const { db, d, uid } = await use();
       try { await db.set(db.ref(d, `leaderboard/${uid}`), { name, score, ts: db.serverTimestamp() }); sent = score; }
@@ -72,6 +73,6 @@ export function createLeaderboard({ save }) {
 
   return {
     // dipanggil tiap frame; murah: hanya mengirim bila perlu
-    tick() { if (!sending && shouldReport({ joined: !!name, score: save.money, sent, now: Date.now(), lastAt })) send(); },
+    tick() { if (!sending && shouldReport({ joined: !!name, score: wealth(save), sent, now: Date.now(), lastAt })) send(); },
   };
 }

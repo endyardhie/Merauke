@@ -1,9 +1,10 @@
 // Fisika mobil arcade (tanpa three). Depan = (-sin h, -cos h), kanan = (cos h, -sin h).
 import { BOUNDS } from './geo.js';
 import { Gearbox } from './gearbox.js';
+import { SHOP } from './shop.js';
 
-const MAX_F = 25, MAX_OFF = 14, MAX_R = 6;
-const ACCEL = 9, BRAKE = 9, REVERSE = 4, ROLL = 1.2;
+const OFF = 0.56, MAX_R = 6; // di luar jalan: 56% laju puncak
+const REVERSE = 4, ROLL = 1.2;
 
 export function clampToBounds(x, z) {
   return [Math.min(BOUNDS.maxX - 20, Math.max(BOUNDS.minX + 20, x)), Math.min(BOUNDS.maxZ - 20, Math.max(BOUNDS.minZ + 20, z))];
@@ -12,7 +13,8 @@ export function clampToBounds(x, z) {
 const turnFactor = (v) => (v < 8 ? v / 8 : Math.max(0.45, 1 - 0.55 * (v - 8) / 17));
 
 export class CarPhysics {
-  constructor(x, z, heading) { this.x = x; this.z = z; this.heading = heading; this.speed = 0; this.lat = 0; this.slip = 0; this.wet = 0; this.box = new Gearbox(); }
+  // spec: kendaraan dari shop.js (laju puncak, tarikan, rem, belok, ukuran).
+  constructor(x, z, heading, spec = SHOP.vehicle[0]) { this.spec = spec; this.x = x; this.z = z; this.heading = heading; this.speed = 0; this.lat = 0; this.slip = 0; this.wet = 0; this.box = new Gearbox(); }
 
   // resolve(car) dipanggil tiap sub-langkah agar frame panjang tidak menembus bangunan tipis.
   step(dt, input, offRoad, resolve) {
@@ -21,23 +23,23 @@ export class CarPhysics {
   }
 
   #sub(h, { throttle, brake, steer, handbrake }, offRoad) {
-    const max = offRoad ? MAX_OFF : MAX_F;
+    const S = this.spec, max = S.max * (offRoad ? OFF : 1);
     let v = this.speed;
     const rev = v < -0.1 || (v <= 0.1 && brake > 0 && !throttle); // saat mundur, tombol rem = gas
-    const pull = this.box.step(h, v, rev ? brake : throttle, rev);
-    if (throttle > 0 && v >= -0.1) v += ACCEL * pull * throttle * Math.max(0, 1 - v / max) * h;
+    const pull = this.box.step(h, v * 25 / S.max, rev ? brake : throttle, rev);
+    if (throttle > 0 && v >= -0.1) v += S.accel * pull * throttle * Math.max(0, 1 - v / max) * h;
     if (brake > 0) {
-      if (v > 0.1) v = Math.max(0, v - BRAKE * (1 - 0.32 * this.wet) * brake * h);
+      if (v > 0.1) v = Math.max(0, v - S.brake * (1 - 0.32 * this.wet) * brake * h);
       else v = Math.max(-MAX_R, v - REVERSE * brake * (1 + v / MAX_R) * h);
     }
-    if (throttle > 0 && v < -0.1) v = Math.min(0, v + BRAKE * throttle * h); // gas saat mundur = rem
+    if (throttle > 0 && v < -0.1) v = Math.min(0, v + S.brake * throttle * h); // gas saat mundur = rem
     const drag = ROLL + (offRoad ? 1.5 : 0) + (handbrake ? 4 : 0);
     if (!throttle && !brake || handbrake) v = Math.sign(v) * Math.max(0, Math.abs(v) - drag * h);
     if (v > max) v = Math.max(max, v - 6 * h); // keluar jalan saat ngebut: melambat ke batas
     this.speed = v;
 
     // Belok: arah hadap berputar, kecepatan lama diuraikan ke kerangka baru.
-    const yaw = steer * 1.9 * turnFactor(Math.abs(v)) * Math.sign(v) * h * (handbrake ? 1.35 : 1);
+    const yaw = steer * S.turn * turnFactor(Math.abs(v)) * Math.sign(v) * h * (handbrake ? 1.35 : 1);
     if (yaw) {
       const s = Math.sin(this.heading), c = Math.cos(this.heading);
       const vx = -s * this.speed + c * this.lat, vz = -c * this.speed - s * this.lat;

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { LANDMARKS } from './geo.js';
 import { reward, nokenDeadline, nokenReward } from './reward.js';
 import { writeSave } from './save.js';
+import { item } from './shop.js';
 import { segDist } from './geometry.js';
 import { personMesh } from './parts.js';
 import { LINES, GREET, THANKS, BUYER, askLine, nearLine, spokenPlace, destinationRoads } from './voice-lines.js';
@@ -85,6 +86,7 @@ export function createMissions({ scene, net, hud, audio, save, data, getTime }) 
   const finish = (car) => {
     const noken = active.kind === 'noken', left = noken ? active.deadline - active.t : 0;
     const r = noken ? nokenReward(active.dist, left, active.integrity) : reward(active.dist, active.t, active.hits);
+    r.money = Math.round(r.money * active.pay / 500) * 500; // truk: muatan besar, upah lebih tinggi
     save.money += r.money; save.delivered += 1; save.starsSum += r.stars; if (noken) save.nokenRuns += 1;
     writeSave(save);
     hud.setMoney(save.money);
@@ -121,7 +123,7 @@ export function createMissions({ scene, net, hud, audio, save, data, getTime }) 
       }
       if (!offer) return;
       const route = net.route(car.x, car.z, offer.to.x, offer.to.z);
-      active = { kind: offer.spot.kind, from: offer.spot, to: offer.to, route, dist: Math.max(routeLength(route), Math.hypot(car.x - offer.to.x, car.z - offer.to.z)), t: 0, hits: 0, near: false, integrity: 1 };
+      active = { kind: offer.spot.kind, from: offer.spot, to: offer.to, route, dist: Math.max(routeLength(route), Math.hypot(car.x - offer.to.x, car.z - offer.to.z)), t: 0, hits: 0, near: false, integrity: 1, pay: item('vehicle', save.vehicle).pay };
       active.deadline = nokenDeadline(active.dist);
       offer.spot.fig.visible = false; offer = null; hud.hideToast();
       target.position.set(active.to.x, 0, active.to.z); target.visible = true; arrow.visible = true;
@@ -181,7 +183,7 @@ export function createMissions({ scene, net, hud, audio, save, data, getTime }) 
       let bi = 0, bd = Infinity;
       for (let i = 0; i < r.length; i++) { const dd = Math.hypot(r[i][0] - car.x, r[i][1] - car.z); if (dd < bd) { bd = dd; bi = i; } }
       for (let i = bi; i < r.length; i++) if (Math.hypot(r[i][0] - car.x, r[i][1] - car.z) > 30) { [ax, az] = r[i]; break; }
-      arrow.position.set(car.x, 3.4 + Math.sin(active.t * 4) * 0.15, car.z);
+      arrow.position.set(car.x, car.spec.top + 1.6 + Math.sin(active.t * 4) * 0.15, car.z);
       arrow.rotation.y = Math.atan2(-(ax - car.x), -(az - car.z));
       if (d < 15 && Math.abs(car.speed) < 3) finish(car);
     },

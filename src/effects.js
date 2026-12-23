@@ -49,14 +49,15 @@ export function createEffects(scene, renderer, camera) {
   return {
     update(dt, car, offRoad, sun, night) { // car.wet: basahnya jalan 0..1
       const v = Math.abs(car.speed), s = Math.sin(car.heading), c = Math.cos(car.heading), at = (x, z) => [car.x + x * c + z * s, car.z - x * s + z * c];
+      const { track: tr, rear, pipe: [px, py, pz], sound: { turbo: diesel } } = car.spec;
       const slip = v > 8 && car.slip > 0.35 ? car.slip : 0;
-      const dry = 1 - car.wet; dust += offRoad && v > 3 ? dt * Math.min(34, v * 2.6) * dry : 0; smoke += !offRoad && slip ? dt * 38 * slip * dry : 0; spray += v > 5 ? dt * Math.min(42, v * 2.4) * car.wet : 0; soot += dt * (3 + 26 * car.box.load * (car.box.shifting ? 0 : 1) * Math.max(0.15, 1 - v / 16));
+      const dry = 1 - car.wet; dust += offRoad && v > 3 ? dt * Math.min(34, v * 2.6) * dry : 0; smoke += !offRoad && slip ? dt * 38 * slip * dry : 0; spray += v > 5 ? dt * Math.min(42, v * 2.4) * car.wet : 0; soot += dt * (3 + 26 * car.box.load * (car.box.shifting ? 0 : 1) * Math.max(0.15, 1 - v / 16)) * diesel;
       const y = offRoad ? 0.15 : ROAD_Y + 0.12, bx = s * car.speed, bz = c * car.speed; // b = arah belakang mobil
-      for (; dust > 1; dust--) { const [x, z] = at(Math.random() < 0.5 ? -0.8 : 0.8, 1.9 + R()); puff(x, y, z, bx * 0.12 + R() * 1.6, 0.7 + Math.random() * 0.8, bz * 0.12 + R() * 1.6, 0.5, 2.6 + v * 0.07, 0.3, 1.1 + Math.random() * 0.8, DUST); }
-      for (; spray > 1; spray--) { const [x, z] = at((Math.random() < 0.5 ? -0.8 : 0.8) + R() * 0.3, 1.9 + R() * 0.5); puff(x, y, z, bx * 0.2 + R() * 1.3, 0.9 + Math.random() * 0.9, bz * 0.2 + R() * 1.3, 0.3, 1.3 + v * 0.05, 0.13, 0.45 + Math.random() * 0.4, SPRAY); }
-      for (; smoke > 1; smoke--) { const [x, z] = at(Math.random() < 0.5 ? -0.8 : 0.8, 1.6); puff(x, y, z, R() * 1.2, 0.5 + Math.random() * 0.5, R() * 1.2, 0.4, 2.3, 0.26, 0.9 + Math.random() * 0.6, SMOKE); }
-      for (; soot > 1; soot--) { const [x, z] = at(0.6, 2.72); puff(x, 0.42, z, bx * 0.05 + s * 0.9 + R() * 0.3, 0.35, bz * 0.05 + c * 0.9 + R() * 0.3, 0.12, 0.75, 0.05 + 0.13 * car.box.load, 0.55 + Math.random() * 0.4, SOOT); }
-      for (const w of [0, 1]) { if (!offRoad && slip && dry > 0.5) mark(w, ...at(w ? 0.8 : -0.8, 1.55), c, -s, Math.min(0.6, slip * 0.7)); else lastM[w] = null; }
+      for (; dust > 1; dust--) { const [x, z] = at(Math.random() < 0.5 ? -tr : tr, rear + 0.35 + R()); puff(x, y, z, bx * 0.12 + R() * 1.6, 0.7 + Math.random() * 0.8, bz * 0.12 + R() * 1.6, 0.5, 2.6 + v * 0.07, 0.3, 1.1 + Math.random() * 0.8, DUST); }
+      for (; spray > 1; spray--) { const [x, z] = at((Math.random() < 0.5 ? -tr : tr) + R() * 0.3, rear + 0.35 + R() * 0.5); puff(x, y, z, bx * 0.2 + R() * 1.3, 0.9 + Math.random() * 0.9, bz * 0.2 + R() * 1.3, 0.3, 1.3 + v * 0.05, 0.13, 0.45 + Math.random() * 0.4, SPRAY); }
+      for (; smoke > 1; smoke--) { const [x, z] = at(Math.random() < 0.5 ? -tr : tr, rear); puff(x, y, z, R() * 1.2, 0.5 + Math.random() * 0.5, R() * 1.2, 0.4, 2.3, 0.26, 0.9 + Math.random() * 0.6, SMOKE); }
+      for (; soot > 1; soot--) { const [x, z] = at(px, pz); puff(x, py, z, bx * 0.05 + s * 0.9 + R() * 0.3, 0.35, bz * 0.05 + c * 0.9 + R() * 0.3, 0.12, 0.75, 0.05 + 0.13 * car.box.load, 0.55 + Math.random() * 0.4, SOOT); }
+      for (const w of tr ? [0, 1] : [0]) { if (!offRoad && slip && dry > 0.5) mark(w, ...at(w ? tr : -tr, rear), c, -s, Math.min(0.6, slip * 0.7)); else lastM[w] = null; }
 
       for (let i = 0; i < MAX; i++) {
         const q = p[i]; if (q.life <= 0) { look[i * 2 + 1] = 0; continue; }
