@@ -22,6 +22,7 @@ import { createAnnouncer } from './announcer.js';
 import { createNokenHunt, NOKEN_TOTAL } from './noken-hunt.js';
 import { createChat } from './chat.js';
 import { createLeaderboard } from './leaderboard.js';
+import { enableOffline } from './pwa.js';
 
 const $ = (s) => document.querySelector(s);
 const bar = $('#loading .bar i'), loadText = $('#loading p');
@@ -127,6 +128,7 @@ input.on('reset', () => {
 // Layar awal: tombol Mulai membuka audio (wajib gestur pengguna) + sapaan TTS.
 const startBtn = $('#start');
 loadText.textContent = 'Siap! Tekan Mulai.';
+enableOffline();
 startBtn.hidden = false; startBtn.focus();
 let started = false;
 startBtn.addEventListener('click', () => {

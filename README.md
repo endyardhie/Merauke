@@ -4,7 +4,7 @@
 ### Jelajah Keliling Merauke
 
 **Nyetir santai keliling Kota Merauke, langsung dari browser.**
-Tanpa instal, tanpa daftar, tanpa buru-buru.
+Tanpa daftar, tanpa buru-buru. Bisa juga dipasang di HP seperti aplikasi.
 
 ### 👉 [**Main Sekarang**](https://endyardhie.github.io/Merauke/) 👈
 
@@ -121,6 +121,12 @@ Sengaja **tidak ada musik**. Yang terdengar hanya suara-suara yang memang ada di
 
 ### 📱 Di HP / tablet
 Tombol besar **GAS**, **REM**, **◀ ▶**, dan **Klakson** langsung muncul di layar. Paling enak dimainkan dengan **HP dimiringkan** (mode lanskap).
+
+### 📲 Pasang di HP seperti aplikasi
+- **Android (Chrome):** buka gamenya, lalu tekan **Pasang di layar utama**. Kalau tombolnya tidak muncul, buka menu **⋮** dan pilih **Tambahkan ke layar utama**.
+- **iPhone (Safari):** tekan tombol **Bagikan**, lalu pilih **Tambah ke Layar Utama**.
+
+Setelah pernah dibuka sekali, gamenya tetap bisa dimainkan **tanpa internet** (kecuali chat dan papan peringkat).
 
 ---
 

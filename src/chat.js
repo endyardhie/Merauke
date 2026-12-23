@@ -11,7 +11,7 @@ export function createChat() {
   const btn = $('#chatBtn'), panel = $('#chat'), list = panel.querySelector('.msgs'), form = panel.querySelector('form');
   const nameIn = form.querySelector('.name'), textIn = form.querySelector('.text'), sendBtn = form.querySelector('button'), dot = btn.querySelector('.dot');
   if (!firebaseEnabled) return;
-  btn.hidden = false; document.body.classList.add('chat-on');
+  btn.hidden = false;
   nameIn.value = store.get(NAME_KEY);
 
   let fb = null, uid = null, connecting = null, lastSend = 0;

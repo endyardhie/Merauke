@@ -9,6 +9,10 @@
 <meta property="og:description" content="Rasakan sensasi berkendara bebas menjelajahi jalanan Kota Merauke secara virtual.">
 <meta property="og:image" content="assets/poster.jpg">
 <meta name="theme-color" content="#c62828">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Pace Gas!">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 </head>
@@ -18,10 +22,10 @@
 <canvas id="minimap"></canvas>
 
 <div id="topbar">
-  <button data-act="time" title="Ganti waktu (T)">☀ Waktu</button>
-  <button data-act="map" title="Peta (M)">Peta</button>
-  <button data-act="camera" title="Kamera (C)">Kamera</button>
-  <button data-act="pause" title="Jeda (P)">Jeda</button>
+  <button data-act="time" title="Ganti waktu (T)">☀️<span class="lbl"> Waktu</span></button>
+  <button data-act="map" title="Peta (M)">🗺️<span class="lbl"> Peta</span></button>
+  <button data-act="camera" title="Kamera (C)">📷<span class="lbl"> Kamera</span></button>
+  <button data-act="pause" title="Jeda (P)">⏸️<span class="lbl"> Jeda</span></button>
 </div>
 
 <div id="topright">
@@ -59,6 +63,8 @@
     <p class="status">Memuat Merauke…</p>
     <div class="bar"><i></i></div>
     <button id="start" hidden>Mulai Jalan-Jalan</button>
+    <button id="install" hidden>📲 Pasang di layar utama</button>
+    <small id="iosInstall" hidden>📲 Pasang di iPhone: buka di Safari, tekan Bagikan, lalu <b>Tambah ke Layar Utama</b></small>
     <div class="keys">
       <b>Kontrol:</b> W/↑ gas · S/↓ rem/mundur · A D/← → belok · Spasi rem tangan<br>
       H klakson · E ambil/antar misi · M peta · T waktu · C kamera · R reset · P jeda<br>
