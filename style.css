@@ -60,6 +60,8 @@ body.title :is(#hud, #minimap, .bar, #touch, .osm) { visibility: hidden; }
 .speed svg { position: absolute; inset: 5px; transform: rotate(135deg); }
 .speed circle { fill: none; stroke-width: 7; stroke-linecap: round; stroke: #ffffff26; stroke-dasharray: 197.9 999; }
 .speed .val { stroke: var(--orange); stroke-dasharray: 0 999; }
+.speed .rpm { stroke: #64d2ff; stroke-width: 3; stroke-dasharray: 0 999; }
+.speed .gear { position: absolute; bottom: 9px; font-style: normal; font-size: 13px; font-weight: 700; color: #64d2ff; }
 .speed b { font-size: 42px; line-height: 1; font-weight: 700; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
 .speed span { font-size: 13px; color: var(--dim); }
 #minimap { position: fixed; right: var(--rt); bottom: calc(var(--b) + 6px); width: 210px; height: 210px; border-radius: 30px; border: 3px solid #fff; box-shadow: var(--shadow); z-index: 3; }
@@ -151,7 +153,7 @@ input[type=range] { flex: 2; min-width: 0; height: 44px; accent-color: #ff6a1f; 
 
 /* HP: susunan di layar sentuh */
 body.touch .speed { bottom: calc(var(--b) + 96px); width: 88px; height: 88px; }
-body.touch .speed b { font-size: 28px; } body.touch .speed span { font-size: 11px; }
+body.touch .speed b { font-size: 28px; } body.touch .speed span { font-size: 10px; } body.touch .speed .gear { font-size: 11px; bottom: 3px; }
 body.touch #minimap:not(.full) { width: 124px; height: 124px; bottom: auto; top: var(--row2); border-radius: 24px; border-width: 2px; }
 body.touch .mission { top: calc(var(--row2) + 44px); left: var(--l); right: auto; width: min(290px, calc(100vw - 160px)); padding: 10px; gap: 10px; }
 body.touch .dialog { bottom: calc(var(--b) + 194px); max-width: min(520px, calc(100vw - 24px)); }
@@ -186,6 +188,7 @@ body.touch #loading .keys { display: none; }
   body.touch .mission { top: calc(var(--row2) + 42px); width: min(214px, calc(50vw - 134px)); }
   body.touch .mission .tile { width: 32px; height: 32px; border-radius: 9px; } body.touch .mission b { font-size: 14px; }
   body.touch .speed { left: 50%; transform: translateX(-50%); bottom: calc(var(--b) + 4px); width: 80px; height: 80px; }
+  body.touch.cabin .speed { display: none; } /* panel jarum di dasbor sudah menunjukkannya */
   body.touch :is(.toast, .dialog) { max-width: max(230px, calc(100vw - 480px)); min-width: 0; font-size: 14px; }
   body.touch .toast { top: calc(var(--row2) + 4px); } body.touch .dialog { bottom: calc(var(--b) + 94px); }
   body.touch #minimap:not(.full) { --d: clamp(72px, calc(100dvh - 232px), 124px); width: var(--d); height: var(--d); }

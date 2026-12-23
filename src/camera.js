@@ -1,23 +1,40 @@
-// Kamera orang ketiga yang mengikuti mobil dengan pegas halus.
+// Kamera: mengikuti mobil dari belakang dengan pegas halus, atau duduk di kursi sopir.
 import * as THREE from 'three';
+import { EYE } from './cockpit.js';
 
-const MODES = [{ dist: 7, height: 2.9 }, { dist: 12, height: 4.8 }];
+const MODES = [{ name: 'Kamera dekat', dist: 7, height: 2.9 }, { name: 'Kamera jauh', dist: 12, height: 4.8 }, { name: 'Kamera dalam kabin', cabin: true }];
+const FOV = 62;
 
 export class ChaseCamera {
-  constructor(camera) { this.camera = camera; this.mode = 0; this.look = new THREE.Vector3(); this.tmp = new THREE.Vector3(); this.first = true; }
+  constructor(camera, mesh) { this.camera = camera; this.mesh = mesh; this.mode = 0; this.look = new THREE.Vector3(); this.tmp = new THREE.Vector3(); this.first = true; this.t = 0; }
   // Mulai dari posisi kamera sekarang, lalu melayang ke belakang mobil.
   from(car) { this.look.set(car.x, 1.2, car.z); this.first = false; }
-  toggle() { this.mode = (this.mode + 1) % MODES.length; }
-  update(dt, car) {
-    const m = MODES[this.mode], fx = -Math.sin(car.heading), fz = -Math.cos(car.heading);
-    const d = m.dist + 3 * Math.min(1, Math.abs(car.speed) / 25);
+  toggle() {
+    this.mode = (this.mode + 1) % MODES.length; const m = MODES[this.mode];
+    this.mesh.userData.setCabin(!!m.cabin); document.body.classList.toggle('cabin', !!m.cabin); this.camera.near = m.cabin ? 0.2 : 0.5; this.camera.updateProjectionMatrix();
+    this.first = true;
+    return m.name;
+  }
+  update(dt, car, steer = 0, offRoad = false) {
+    const m = MODES[this.mode], c = this.camera, fast = Math.min(1, Math.abs(car.speed) / 25); this.t += dt * (4 + 30 * fast);
+    // Makin kencang pandangan makin lebar; di tanah kasar kamera sedikit berguncang.
+    const fov = FOV + (m.cabin ? 3 : 9) * fast * fast, shake = (offRoad ? 0.035 : 0.004) * fast * (m.cabin ? 0.4 : 1);
+    if (Math.abs(fov - c.fov) > 0.05) { c.fov += (fov - c.fov) * Math.min(1, dt * 4); c.updateProjectionMatrix(); }
+    const jx = Math.sin(this.t * 1.7) * shake, jy = Math.sin(this.t * 2.9 + 1) * shake;
+    if (m.cabin) {
+      const { body } = this.mesh.userData; body.updateWorldMatrix(true, false);
+      c.position.set(EYE[0] + jx, EYE[1] + jy, EYE[2]).applyMatrix4(body.matrixWorld);
+      this.turn = (this.turn ?? 0) + (steer * 2.6 - (this.turn ?? 0)) * Math.min(1, dt * 5); // menoleh ke arah belok
+      c.lookAt(this.tmp.set(EYE[0] * 0.75 - this.turn, 0.55, -12).applyMatrix4(body.matrixWorld));
+      return;
+    }
+    const fx = -Math.sin(car.heading), fz = -Math.cos(car.heading), d = m.dist + 3 * fast;
     const tx = car.x - fx * d, tz = car.z - fz * d, ty = m.height + d * 0.08;
-    const k = this.first ? 1 : 1 - Math.exp(-4 * dt);
-    const c = this.camera.position;
-    c.set(c.x + (tx - c.x) * k, c.y + (ty - c.y) * k, c.z + (tz - c.z) * k);
+    const k = this.first ? 1 : 1 - Math.exp(-4 * dt), p = c.position;
+    p.set(p.x + (tx - p.x) * k, p.y + (ty - p.y) * k + jy, p.z + (tz - p.z) * k);
     const lk = this.first ? 1 : 1 - Math.exp(-8 * dt);
     this.look.lerp(this.tmp.set(car.x + fx * 4, 1.2, car.z + fz * 4), lk);
-    this.camera.lookAt(this.look);
+    c.lookAt(this.look);
     this.first = false;
   }
 }

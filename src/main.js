@@ -7,6 +7,7 @@ import { Collider } from './collision.js';
 import { CarPhysics, clampToBounds } from './car-physics.js';
 import { nightUniform } from './parts.js';
 import { createCarMesh, syncCar } from './car.js';
+import { createEffects } from './effects.js';
 import { ChaseCamera } from './camera.js';
 import { createInput } from './input.js';
 import { StreetTracker } from './street-tracker.js';
@@ -21,6 +22,7 @@ import { createSignals } from './signals.js';
 import { createWaterGuard } from './water-guard.js';
 import { createLife } from './life.js';
 import { pushCircle } from './collision.js';
+import { distToPolyline } from './geometry.js';
 import { createAnnouncer } from './announcer.js';
 import { createNokenHunt, NOKEN_TOTAL } from './noken-hunt.js';
 import { createChat } from './chat.js';
@@ -87,11 +89,13 @@ const start = net.nearest(LANDMARKS.masjid.x, LANDMARKS.masjid.z, 400, isMain) |
 const car = new CarPhysics(start.px, start.pz, start.heading);
 const carMesh = createCarMesh();
 scene.add(carMesh);
-const chase = new ChaseCamera(camera);
+const chase = new ChaseCamera(camera, carMesh);
+const effects = createEffects(scene, renderer, camera);
 const input = createInput(window);
 const tracker = new StreetTracker(0.7);
-input.on('camera', () => chase.toggle());
+
 const hud = createHud();
+input.on('camera', () => hud.toast(chase.toggle(), 1.5));
 const minimap = createMinimap($('#minimap'), data);
 input.on('map', () => minimap.setFull(!minimap.isFull));
 const tod = createTimeOfDay(renderer, scene, sun, { nightUniform, nightMaterials: [...world.nightMaterials, ...landmarks.nightMaterials], lampPositions: world.lampPositions, carMesh, camera });
@@ -138,7 +142,7 @@ startBtn.hidden = false; startBtn.focus();
 let started = false;
 startBtn.addEventListener('click', () => {
   started = true;
-  audio.unlock();
+  audio.unlock(); audio.crank();
   if (phone) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); // layar penuh di HP bila didukung
   $('#loading').classList.add('gone'); document.body.classList.remove('title');
   title.end(); chase.from(car); tod.set(save.time);
@@ -191,7 +195,8 @@ for (const b of document.querySelectorAll('[data-hold], #topbar [data-act], #tou
   b.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
-let offRoad = false, roadCheck = 0, clock = 0, crashSpeed = 0;
+let offRoad = false, shore = Infinity, roadCheck = 0, clock = 0, crashSpeed = 0;
+const shores = [...data.coast, ...data.water.filter((w) => w.river)].map((w) => w.p); // garis pantai dan tepi Sungai Maro: tempat ombak terdengar
 const keepDry = createWaterGuard(data, net, landmarks.decks); // Sungai Maro: hanya dermaga yang bisa dilewati
 function resolveBuildings(c) {
   keepDry(c);
@@ -243,14 +248,15 @@ renderer.setAnimationLoop((now) => {
   signals.update(dt);
   traffic.update(dt, car, audio);
   life.update(dt, car);
-  audio.setEngine(car.speed / 25, input.state.throttle);
-  audio.skid(Math.abs(car.speed) > 8 ? car.slip : 0);
-  audio.wind(Math.abs(car.speed) / 25);
+  audio.drive(dt, car.box, car.speed, Math.abs(car.speed) > 8 ? car.slip : 0, offRoad);
+  audio.traffic(traffic.agents, car);
+  audio.ambience(dt, tod.nightLevel, shore, car.speed);
   [car.x, car.z] = clampToBounds(car.x, car.z);
   if ((roadCheck -= dt) <= 0) {
     roadCheck = 0.2;
     const n = net.nearest(car.x, car.z, 15);
     offRoad = !n || n.dist > n.road.w / 2 + 1;
+    shore = Math.min(...shores.map((p) => distToPolyline(car.x, car.z, p)));
     const label = tracker.update(net.streetLabel(car.x, car.z), clock);
     if (label) hud.showStreet(label);
     const say = started && announcer.update(clock, car.x, car.z, tracker.shown);
@@ -260,8 +266,9 @@ renderer.setAnimationLoop((now) => {
     }
   }
   syncCar(carMesh, car, input.state.steer, input.state.brake, dt, offRoad);
-  chase.update(dt, car);
-  hud.setSpeed(car.speed * 3.6);
+  chase.update(dt, car, input.state.steer, offRoad);
+  effects.update(dt, car, offRoad, sun, tod.nightLevel);
+  hud.setSpeed(car.speed * 3.6, car.box);
   markerBuf.length = landmarkMarkers.length;
   markerBuf.push(...missions.markers());
   minimap.draw(car, missions.route, markerBuf);

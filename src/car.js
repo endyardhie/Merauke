@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeParts, surfMaterial, vertexMat, B } from './parts.js';
 import { PICKUP, S, TRIM_COLOR, bodyParts, faceParts, bedParts, wheelParts, rbox } from './vehicles.js';
 import { blobTex } from './surface.js';
+import { createCockpit } from './cockpit.js';
 
 const R = PICKUP.r;
 export const ROAD_Y = 0.15; // tinggi permukaan jalan (lihat Y.main di world.js)
@@ -19,13 +20,22 @@ export function contactShadow(w, l) {
 function plateTex() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 76;
   const g = c.getContext('2d'); g.fillStyle = '#f4f4f0'; g.fillRect(0, 0, 256, 76); g.strokeStyle = '#111'; g.lineWidth = 4; g.strokeRect(5, 5, 246, 66);
-  g.fillStyle = '#111'; g.font = 'bold 46px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PS 2026 MK', 128, 40, 230);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  g.fillStyle = '#111'; g.font = 'bold 54px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PS 2026 MK', 128, 41, 236);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 export function createCarMesh(color = 0xd6d8d8) {
   const g = new THREE.Group(), K = 0x111113, C = 0xd4d7db;
   const { parts } = bodyParts(PICKUP, color), both = (geo, c, surf, x, y, z, extra = {}) => [-1, 1].map((s) => ({ geo, color: c, surf, x: s * x, y, z, ...extra }));
+  // Saat kamera di kabin, bagian bodi di dalam kabin tidak digambar supaya pandangan sopir bersih.
+  const paint = surfMaterial(THREE.MeshPhysicalMaterial, { clearcoat: 1, clearcoatRoughness: 0.04 }), inCabin = { value: 0 }, base = paint.onBeforeCompile;
+  paint.onBeforeCompile = (sh) => {
+    base(sh); sh.uniforms.inCabin = inCabin;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCar;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCar = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCar; uniform float inCabin;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (inCabin > 0.5 && vCar.z > -1.04 && vCar.z < 1.3 && abs(vCar.x) < 0.9) discard;');
+  };
+  paint.customProgramCacheKey = () => 'surf-car';
   const body = new THREE.Mesh(mergeParts([
     ...parts, ...bedParts(color),
     ...faceParts(PICKUP, { grille: [0.86, 0.26], bumper: TRIM_COLOR, lamps: false, plateY: 0.86 }),
@@ -41,24 +51,26 @@ export function createCarMesh(color = 0xd6d8d8) {
     { geo: B(1.1, 0.02, 0.02), color: K, surf: S.trim, y: 1.2, z: -1.06, ry: 0.05 },     // wiper
     { geo: new THREE.CylinderGeometry(0.035, 0.035, 0.18, 8), color: C, surf: S.chrome, x: 0.6, y: 0.36, z: 2.6, rx: Math.PI / 2 }, // knalpot
     { geo: B(0.5, 0.03, 0.02), color: C, surf: S.chrome, y: 0.98, z: 2.625 },
-  ]), surfMaterial(THREE.MeshPhysicalMaterial, { clearcoat: 1, clearcoatRoughness: 0.04 }));
+  ]), paint);
   body.castShadow = true; body.receiveShadow = true; g.add(body);
 
+  // Lampu, stiker, dan pelat menempel di `body`, bukan di `g`: bodi mengangguk saat digas dan bisa menelan yang tidak ikut bergerak.
   // Lampu utama & rem punya material sendiri karena menyala menurut waktu dan rem.
   const headMat = new THREE.MeshStandardMaterial({ color: 0x222a31, roughness: 0.05, metalness: 0.7, emissive: 0xfff2d0, emissiveIntensity: 0.2 });
   const brakeMat = new THREE.MeshStandardMaterial({ color: 0x8c0c10, roughness: 0.15, emissive: 0xff1a12, emissiveIntensity: 0 });
   for (const s of [-1, 1]) {
-    const h = new THREE.Mesh(rbox(0.42, 0.17, 0.2, 0.06), headMat); h.position.set(s * 0.64, 0.94, -2.55); h.rotation.y = -s * 0.24; g.add(h);
+    const h = new THREE.Mesh(rbox(0.42, 0.17, 0.2, 0.06), headMat); h.position.set(s * 0.64, 0.94, -2.55); h.rotation.y = -s * 0.24; body.add(h);
     const lens = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 10), headMat); lens.position.set(-s * 0.05, 0, -0.075); h.add(lens); // proyektor
-    const t = new THREE.Mesh(rbox(0.13, 0.46, 0.12, 0.035), brakeMat); t.position.set(s * 0.845, 1.22, 2.575); g.add(t);
+    const t = new THREE.Mesh(rbox(0.13, 0.46, 0.12, 0.035), brakeMat); t.position.set(s * 0.845, 1.22, 2.575); body.add(t);
   }
   // Stiker logo NOKEN.ID di pintu bak dan pelat nomor.
   const logo = new THREE.TextureLoader().load('assets/noken-tailgate.png');
   logo.colorSpace = THREE.SRGBColorSpace; logo.anisotropy = 8;
-  const decal = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.345), new THREE.MeshStandardMaterial({ map: logo, transparent: true, alphaTest: 0.1, roughness: 0.4 }));
-  decal.position.set(0, 1.29, 2.612); g.add(decal); // bidang menghadap +Z = ke belakang
-  const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.13), new THREE.MeshStandardMaterial({ map: plateTex(), roughness: 0.5 }));
-  plate.position.set(0, 0.86, 2.647); g.add(plate);
+  const decal = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.37), new THREE.MeshStandardMaterial({ map: logo, transparent: true, depthWrite: false, roughness: 0.4 }));
+  decal.position.set(0, 1.29, 2.612); body.add(decal); // bidang menghadap +Z = ke belakang
+  const plateMap = plateTex(), plateMat = new THREE.MeshStandardMaterial({ map: plateMap, roughness: 0.5, emissive: 0xfff3dc, emissiveMap: plateMap, emissiveIntensity: 0 }); // lampu pelat saat malam
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.15), plateMat);
+  plate.position.set(0, 0.86, 2.647); body.add(plate);
 
   const wheels = [], frontPivots = [];
   for (const [s, z] of [[-1, PICKUP.arches[0]], [1, PICKUP.arches[0]], [-1, PICKUP.arches[1]], [1, PICKUP.arches[1]]]) {
@@ -73,7 +85,8 @@ export function createCarMesh(color = 0xd6d8d8) {
     g.add(l, l.target); return l;
   });
   g.add(contactShadow(1.9, 5.2));
-  g.userData = { wheels, frontPivots, headlights, brakeMat, headMat, body };
+  const cockpit = createCockpit(); body.add(cockpit.group);
+  g.userData = { wheels, frontPivots, headlights, brakeMat, headMat, plateMat, body, cockpit, setCabin(on) { inCabin.value = +on; cockpit.group.visible = on; } };
   return g;
 }
 
@@ -89,5 +102,7 @@ export function syncCar(mesh, car, steer, brake, dt, offRoad = false) {
   const acc = dt > 0 ? (car.speed - (u.v ?? car.speed)) / dt : 0; u.v = car.speed;
   const k = Math.min(1, dt * 6), pitch = Math.max(-0.03, Math.min(0.03, acc * 0.003)), roll = Math.max(-0.045, Math.min(0.045, steer * car.speed * 0.0022));
   u.body.rotation.x += (pitch - u.body.rotation.x) * k; u.body.rotation.z += (-roll - u.body.rotation.z) * k;
+  u.cockpit.update(dt, car, steer);
+  u.plateMat.emissiveIntensity = u.night ? 0.4 : 0;
   u.brakeMat.emissiveIntensity = brake > 0 ? 5 : (u.night ? 1.2 : 0);
 }

@@ -22,8 +22,8 @@ function fakeAudio() {
   const started = [], ctx = class {
     state = 'running'; currentTime = 0; sampleRate = 10; destination = {};
     resume() {} suspend() {}
-    node = () => { const p = () => ({ value: 0, setTargetAtTime() {}, setValueAtTime() {} }); return { gain: p(), frequency: p(), Q: p(), connect: (n) => n, start() {}, stop() {} }; };
-    createGain = this.node; createBiquadFilter = this.node; createOscillator = this.node;
+    node = () => { const p = () => ({ value: 0, setTargetAtTime() {}, setValueAtTime() {}, linearRampToValueAtTime() {} }); return { gain: p(), frequency: p(), Q: p(), playbackRate: p(), connect: (n) => n, start() {}, stop() {} }; };
+    createGain = this.node; createBiquadFilter = this.node; createOscillator = this.node; createWaveShaper = this.node;
     createBuffer() { return { getChannelData: () => new Float32Array(20) }; }
     createBufferSource() { const n = this.node(); n.start = () => { if (n.buffer?.url) started.push(n); }; n.stop = () => n.onended?.(); return n; }
     async decodeAudioData(b) { return b; }

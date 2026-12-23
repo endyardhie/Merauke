@@ -1,8 +1,10 @@
 // Efek suara (Web Audio, tanpa file) dan rekaman suara manusia (assets/voice). Tanpa musik.
 import { GUIDE, clipPath } from './voice-lines.js';
+import { createEngine, createPassers } from './engine-sound.js';
 
 export function createAudio() {
-  let ctx = null, master = null, fx = null, voiceBus = null, noise = null, engine = null, hornNode = null, skid = null, wind = null;
+  let ctx = null, master = null, fx = null, voiceBus = null, noise = null, engine = null, passers = null, hornNode = null, skid = null, wind = null, tyre = null, dirt = null, surf = null, leaves = null, crickets = null;
+  let clock = 0, birdAt = 3;
   let muted = false, volume = 0.8;
 
   const loopNoise = (type, freq, q) => {
@@ -27,6 +29,21 @@ export function createAudio() {
     const os = [f1, f2].map((f) => { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f; o.connect(lp); o.start(); return o; });
     g.gain.value = 0; lp.connect(g).connect(fx);
     return { g, os, gainVal };
+  };
+  const cricketLoop = () => { // beberapa jangkrik bersahutan, 4 detik berulang
+    const sr = ctx.sampleRate, b = ctx.createBuffer(1, sr * 4, sr), d = b.getChannelData(0), g = ctx.createGain(), s = ctx.createBufferSource();
+    for (const [f, every, off, a] of [[4350, 0.5, 0.05, 1], [4780, 0.8, 0.31, 0.6], [3920, 1, 0.62, 0.45]])
+      for (let c = off; c < 4; c += every) for (let p = 0; p < 4; p++) for (let i = 0, n = sr * 0.022, o = Math.round((c + p * 0.034) * sr); i < n; i++) d[(o + i) % d.length] += a * Math.sin(i / sr * f * 6.2832) * Math.sin(i / n * Math.PI) ** 2;
+    s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(fx); s.start(); return g;
+  };
+  const bird = (peak) => { // kicau pendek dari satu sisi
+    const base = 2300 + Math.random() * 1900, n = 2 + Math.floor(Math.random() * 4), up = Math.random() < 0.5 ? 1.22 : 0.8, pan = ctx.createStereoPanner?.(), v = peak * (0.35 + Math.random() * 0.65);
+    if (pan) { pan.pan.value = Math.random() * 1.6 - 0.8; pan.connect(fx); }
+    for (let i = 0; i < n; i++) {
+      const t = ctx.currentTime + i * 0.15, o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.setValueAtTime(base, t); o.frequency.exponentialRampToValueAtTime(base * up, t + 0.05); o.frequency.exponentialRampToValueAtTime(base * 0.94, t + 0.1);
+      o.connect(g).connect(pan || fx); env(g, v, 0.012, 0.09, t); o.start(t); o.stop(t + 0.14);
+    }
   };
   const ready = () => ctx && ctx.state === 'running';
   let paused = false;
@@ -75,26 +92,37 @@ export function createAudio() {
       voiceBus = ctx.createGain(); voiceBus.connect(master);
       noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      // mesin: dua gergaji + lowpass
-      const eg = ctx.createGain(); eg.gain.value = 0;
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; lp.Q.value = 2;
-      const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(); o1.type = o2.type = 'sawtooth';
-      o1.connect(lp); o2.connect(lp); lp.connect(eg).connect(fx); o1.start(); o2.start();
-      engine = { eg, lp, o1, o2 };
+      engine = createEngine(ctx, fx, noise); passers = createPassers(ctx, fx, engine.boom);
       hornNode = hornPair(400, 500);
       skid = loopNoise('bandpass', 1900, 1.2);
       wind = loopNoise('bandpass', 420, 0.4);
+      tyre = loopNoise('lowpass', 210, 0.5); dirt = loopNoise('bandpass', 1050, 0.5);
+      surf = loopNoise('lowpass', 620, 0.3); leaves = loopNoise('bandpass', 2600, 0.3);
+      crickets = cricketLoop();
     },
-    setEngine(speedRatio, throttle) {
+    crank() { if (ctx) engine.crank(); }, // starter, lalu mesin hidup
+    // Suara berkendara tiap frame. v: m/s.
+    drive(dt, box, v, slip, offRoad) {
       if (!ready()) return;
-      const t = ctx.currentTime, f = 38 + 120 * Math.min(1, Math.abs(speedRatio)) + 12 * throttle;
-      engine.o1.frequency.setTargetAtTime(f, t, 0.08); engine.o2.frequency.setTargetAtTime(f * 1.51, t, 0.08);
-      engine.lp.frequency.setTargetAtTime(300 + 600 * throttle + 400 * Math.abs(speedRatio), t, 0.1);
-      engine.eg.gain.setTargetAtTime(0.045 + 0.05 * throttle, t, 0.1);
+      const t = ctx.currentTime, k = Math.min(1, Math.abs(v) / 25);
+      engine.set(box, dt);
+      skid.gain.setTargetAtTime(Math.min(1, slip) * (offRoad ? 0.05 : 0.22), t, 0.05);
+      wind.gain.setTargetAtTime(k ** 2 * 0.2, t, 0.2);
+      tyre.gain.setTargetAtTime(offRoad ? k * 0.35 : k * 0.5, t, 0.1);
+      dirt.gain.setTargetAtTime(offRoad ? Math.min(1, k * 2.2) * (0.05 + Math.random() * 0.09) : 0, t, 0.04); // kerikil dan rumput tergilas
+    },
+    traffic(agents, car) { if (ready()) passers(agents, car); },
+    // Suara sekitar: burung saat terang, jangkrik saat gelap, ombak di dekat air. night 0..1, shore: jarak ke air (m).
+    ambience(dt, night, shore, v) {
+      if (!ready()) return;
+      const t = ctx.currentTime, calm = 1 - 0.7 * Math.min(1, Math.abs(v) / 14); clock += dt;
+      crickets.gain.setTargetAtTime(Math.max(0, night - 0.2) * 0.05 * calm, t, 0.5);
+      leaves.gain.setTargetAtTime((0.006 + 0.004 * Math.sin(clock * 0.37)) * calm, t, 0.5);
+      const swell = 0.5 + 0.5 * Math.sin(clock * 0.75 + Math.sin(clock * 0.21) * 1.5);
+      surf.gain.setTargetAtTime(Math.max(0, 1 - shore / 160) ** 2 * (0.05 + 0.2 * swell ** 2) * calm, t, 0.25);
+      if (night < 0.5 && clock > birdAt) { birdAt = clock + 2.5 + Math.random() * 7; bird(0.028 * calm); }
     },
     horn(on) { if (ready()) hornNode.g.gain.setTargetAtTime(on ? 0.12 : 0, ctx.currentTime, 0.015); },
-    skid(amount) { if (ready()) skid.gain.setTargetAtTime(Math.min(1, amount) * 0.22, ctx.currentTime, 0.05); },
-    wind(speedRatio) { if (ready()) wind.gain.setTargetAtTime(Math.min(1, speedRatio) ** 2 * 0.25, ctx.currentTime, 0.2); },
     crash(strength) {
       if (!ready()) return;
       const s = Math.min(1, strength), src = ctx.createBufferSource(); src.buffer = noise;

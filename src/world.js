@@ -4,6 +4,7 @@ import { ribbon, polygonArea, mulberry32, bbox, wallEdges, pointInPolygon } from
 import { scatter } from './scatter.js';
 import { mergeParts, vertexMat } from './parts.js';
 import { createVegetation } from './vegetation.js';
+import { buildRoadside } from './roadside.js';
 import * as T from './surface.js';
 
 const Y = { beach: 0.04, sea: 0.06, water: 0.08, shoulder: 0.09, aero: 0.1, track: 0.12, service: 0.13, minor: 0.14, main: 0.15, mark: 0.17 };
@@ -315,6 +316,9 @@ export function buildWorld(data, scene, { clear = [], palms = [] } = {}, quality
   const inWater = (x, z) => wet.some(({ p, b }) => x > b[0] && x < b[2] && z > b[1] && z < b[3] && pointInPolygon(x, z, p));
   const dryLand = (t) => clearOf(t) && !inWater(t[0], t[1]);
   sc.trees = sc.trees.filter(dryLand); sc.palms = [...sc.palms.filter(dryLand), ...palms];
+  const side = buildRoadside(data.roads, (x, z, room = 0) => sc.free(x, z, room) && dryLand([x, z])); root.add(...side.meshes);
+  const roomy = ([x, z]) => !side.stalls.some((s) => Math.hypot(s.x - x, s.z - z) < 4.5); // warung tidak tertembus pohon
+  sc.trees = sc.trees.filter(roomy); sc.palms = sc.palms.filter(roomy);
   const blocked = (x, z) => inWater(x, z) || clear.some((k) => Math.hypot(x - k.x, z - k.z) < k.r + 5);
   const vegetation = createVegetation(root, sc, { quality, blocked });
   const musGeo = new THREE.LatheGeometry([[0.01, 3.3], [0.22, 3.1], [0.34, 2.4], [0.55, 1.7], [0.6, 1.0], [0.85, 0.35], [1.0, 0]].reverse().map(([x, y]) => new THREE.Vector2(x, y)), 11);
@@ -336,9 +340,9 @@ export function buildWorld(data, scene, { clear = [], palms = [] } = {}, quality
 
   // Yang sudah tertelan kabut tidak perlu digambar.
   let cullX = Infinity, cullZ = 0;
-  const cullable = root.children.filter((m) => m.isInstancedMesh && m.boundingSphere && m.frustumCulled).map((m) => ({ m, s: m.boundingSphere }));
+  const cullable = root.children.filter((m) => (m.isInstancedMesh && m.boundingSphere || m.isLineSegments) && m.frustumCulled).map((m) => ({ m, s: m.boundingSphere || m.geometry.boundingSphere, far: m.isLineSegments ? 260 : 700 }));
   // Laut ikut jadi penghalang: mobil berhenti di garis pantai.
-  return { root, colliderPolys: [...data.buildings.map((b) => b.p), ...(data.sea || []).map((s) => s.p)], nightMaterials: [winMat], lampPositions: lampPositions.filter(clearOf), update(dt, x, z) {
-    if (Math.hypot(x - cullX, z - cullZ) > 30) { cullX = x; cullZ = z; for (const { m, s } of cullable) m.visible = Math.hypot(s.center.x - x, s.center.z - z) - s.radius < 700; }
+  return { root, colliderPolys: [...data.buildings.map((b) => b.p), ...side.polys, ...(data.sea || []).map((s) => s.p)], nightMaterials: [winMat], lampPositions: lampPositions.filter(clearOf), update(dt, x, z) {
+    if (Math.hypot(x - cullX, z - cullZ) > 30) { cullX = x; cullZ = z; for (const { m, s, far } of cullable) m.visible = Math.hypot(s.center.x - x, s.center.z - z) - s.radius < far; }
     ripple.offset.x += dt * 0.012; ripple.offset.y += dt * 0.007; vegetation.update(dt, x, z); } };
 }

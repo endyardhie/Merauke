@@ -1,5 +1,6 @@
 // Fisika mobil arcade (tanpa three). Depan = (-sin h, -cos h), kanan = (cos h, -sin h).
 import { BOUNDS } from './geo.js';
+import { Gearbox } from './gearbox.js';
 
 const MAX_F = 25, MAX_OFF = 14, MAX_R = 6;
 const ACCEL = 9, BRAKE = 9, REVERSE = 4, ROLL = 1.2;
@@ -11,7 +12,7 @@ export function clampToBounds(x, z) {
 const turnFactor = (v) => (v < 8 ? v / 8 : Math.max(0.45, 1 - 0.55 * (v - 8) / 17));
 
 export class CarPhysics {
-  constructor(x, z, heading) { this.x = x; this.z = z; this.heading = heading; this.speed = 0; this.lat = 0; this.slip = 0; }
+  constructor(x, z, heading) { this.x = x; this.z = z; this.heading = heading; this.speed = 0; this.lat = 0; this.slip = 0; this.box = new Gearbox(); }
 
   // resolve(car) dipanggil tiap sub-langkah agar frame panjang tidak menembus bangunan tipis.
   step(dt, input, offRoad, resolve) {
@@ -22,7 +23,9 @@ export class CarPhysics {
   #sub(h, { throttle, brake, steer, handbrake }, offRoad) {
     const max = offRoad ? MAX_OFF : MAX_F;
     let v = this.speed;
-    if (throttle > 0 && v >= -0.1) v += ACCEL * throttle * Math.max(0, 1 - v / max) * h;
+    const rev = v < -0.1 || (v <= 0.1 && brake > 0 && !throttle); // saat mundur, tombol rem = gas
+    const pull = this.box.step(h, v, rev ? brake : throttle, rev);
+    if (throttle > 0 && v >= -0.1) v += ACCEL * pull * throttle * Math.max(0, 1 - v / max) * h;
     if (brake > 0) {
       if (v > 0.1) v = Math.max(0, v - BRAKE * brake * h);
       else v = Math.max(-MAX_R, v - REVERSE * brake * (1 + v / MAX_R) * h);
