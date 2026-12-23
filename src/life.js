@@ -1,6 +1,6 @@
 // Kehidupan kota: rusa menyeberang di pinggiran, warga berjalan di trotoar dan di sekitar landmark. Semua tanpa wajah.
 import * as THREE from 'three';
-import { mergeParts, personMesh } from './parts.js';
+import { mergeParts, personMesh, vertexMat } from './parts.js';
 import { lanePoint } from './lane.js';
 import { LANDMARKS } from './geo.js';
 
@@ -22,7 +22,7 @@ function deerGeo() {
 }
 
 export function createLife(scene, net, data) {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const mat = vertexMat;
   const deer = new THREE.Mesh(deerGeo(), mat); deer.castShadow = true; deer.visible = false; scene.add(deer);
   const d = { active: false, x: 0, z: 0, vx: 0, vz: 0, t: 0, cooldown: 15 };
 
@@ -70,13 +70,13 @@ export function createLife(scene, net, data) {
         while (w.s >= w.len) { const e = w.b.edges.filter((x) => x.to !== w.a), all = e.length ? e : w.b.edges; const ex = w.s - w.len; setEdge(w, w.b, all[Math.floor(Math.random() * all.length)]); w.s = ex; }
         [w.x, w.z] = lanePoint(w.a.x, w.a.z, w.b.x, w.b.z, w.s / w.len, w.side * (w.road.w / 2 + 1.4));
         w.ph += dt * w.v * 6;
-        w.m.position.set(w.x, Math.abs(Math.sin(w.ph)) * 0.05, w.z);
+        w.m.position.set(w.x, 0.1 + Math.abs(Math.sin(w.ph)) * 0.05, w.z);
         if (w.v) w.m.rotation.y = Math.atan2(-(w.b.x - w.a.x), -(w.b.z - w.a.z));
       }
       for (const w of walkers) {
         w.ph += dt * 0.12;
         const k = Math.sin(w.ph) * w.span, dir = Math.cos(w.ph) >= 0 ? 1 : -1;
-        w.p.position.set(w.cx + w.fx * k, Math.abs(Math.sin(w.ph * 40)) * 0.05, w.cz + w.fz * k);
+        w.p.position.set(w.cx + w.fx * k, 0.1 + Math.abs(Math.sin(w.ph * 40)) * 0.05, w.cz + w.fz * k);
         w.p.rotation.y = Math.atan2(-w.fx * dir, -w.fz * dir);
       }
       const fromCenter = Math.hypot(car.x, car.z);

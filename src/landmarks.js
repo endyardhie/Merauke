@@ -65,14 +65,14 @@ function buildMasjid(scene, net, night) {
     c.fillStyle = '#9aa2a8'; for (let x = 0; x < w; x += 32) for (let y = 16; y < h; y += 32) c.fillRect(x - 3, y - 3, 6, 6);
   });
   tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(3, 1);
-  const dome = add(g, new THREE.SphereGeometry(7.8, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ map: tex }), 0, H + 4.3, 1);
+  const dome = add(g, new THREE.SphereGeometry(7.8, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 }), 0, H + 4.3, 1);
   dome.scale.y = 1.25;
   add(g, new THREE.CylinderGeometry(0.12, 0.12, 3, 6), mat(0xd4af37), 0, H + 15, 1);
   const crescent = add(g, new THREE.TorusGeometry(0.9, 0.18, 6, 16, Math.PI * 1.5), mat(0xd4af37), 0, H + 17, 1);
   crescent.rotation.z = Math.PI * 0.75;
   for (const sx of [-1, 1]) {
     add(g, new THREE.CylinderGeometry(2.6, 2.6, 1.6, 8), white, sx * 12, H + 1.3, -7);
-    add(g, new THREE.SphereGeometry(2.6, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ map: tex }), sx * 12, H + 2.1, -7);
+    add(g, new THREE.SphereGeometry(2.6, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 }), sx * 12, H + 2.1, -7);
   }
   // Menara putih bercincin marun
   const mx = 21, mz = -12;
@@ -193,7 +193,7 @@ function buildNoken(scene, net, night) {
   add(g, new THREE.BoxGeometry(W, H, D), cream, 0, H / 2, 0);
   add(g, new THREE.BoxGeometry(W + 0.2, 0.5, D + 0.2), pink, 0, 3.6, 0);                  // pita pink antarlantai
   add(g, new THREE.BoxGeometry(W + 0.3, 0.6, D + 0.3), pink, 0, H + 0.1, 0);              // lis atap
-  const shopGlass = new THREE.MeshLambertMaterial({ color: 0x9fd4e8, emissive: 0xffe2a8, emissiveIntensity: 0 }); night.push(shopGlass);
+  const shopGlass = new THREE.MeshStandardMaterial({ color: 0x5f8796, roughness: 0.08, metalness: 0.5, emissive: 0xffe2a8, emissiveIntensity: 0 }); night.push(shopGlass);
   add(g, new THREE.BoxGeometry(10, 2.6, 0.1), shopGlass, 0, 1.5, fz - 0.03, false);         // etalase kaca
   for (const sx of [-5, -2.5, 2.5, 5]) add(g, new THREE.BoxGeometry(0.14, 2.8, 0.16), white, sx, 1.5, fz - 0.06, false);
   add(g, new THREE.BoxGeometry(1.8, 2.4, 0.12), dark, 0, 1.2, fz - 0.07, false);           // pintu

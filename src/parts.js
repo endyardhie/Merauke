@@ -2,10 +2,11 @@
 // plus sosok manusia tanpa wajah yang dipakai pejalan kaki, penumpang, dan pengendara.
 import * as THREE from 'three';
 
-// parts: [{geo, color, x, y, z, rx, ry, rz, sx, sy, sz, faceColor(i) → hex}]
+// parts: [{geo, color, x, y, z, rx, ry, rz, sx, sy, sz, faceColor(i) → hex, surf}]
+// surf = [kekasaran, kelogaman, pancar saat malam]; dipakai surfMaterial.
 export function mergeParts(parts) {
-  const pos = [], nor = [], col = [], c = new THREE.Color();
-  for (const { geo, color = 0xffffff, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, faceColor } of parts) {
+  const pos = [], nor = [], col = [], srf = [], c = new THREE.Color();
+  for (const { geo, color = 0xffffff, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, faceColor, surf = [0.85, 0, 0] } of parts) {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     if (sx !== 1 || sy !== 1 || sz !== 1) g.scale(sx, sy, sz);
     if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); if (rz) g.rotateZ(rz);
@@ -13,18 +14,36 @@ export function mergeParts(parts) {
     const p = g.attributes.position.array, n = g.attributes.normal.array;
     for (let i = 0; i < p.length; i += 3) {
       if (i % 9 === 0) c.set(faceColor ? faceColor(i / 9) : color);
-      pos.push(p[i], p[i + 1], p[i + 2]); nor.push(n[i], n[i + 1], n[i + 2]); col.push(c.r, c.g, c.b);
+      pos.push(p[i], p[i + 1], p[i + 2]); nor.push(n[i], n[i + 1], n[i + 2]); col.push(c.r, c.g, c.b); srf.push(surf[0], surf[1], surf[2]);
     }
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  out.setAttribute('surf', new THREE.Float32BufferAttribute(srf, 3));
   out.computeBoundingSphere();
   return out;
 }
 
-export const vertexMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+// Satu material untuk cat, kaca, karet, dan krom: sifatnya dibaca per verteks dari atribut `surf`.
+export const nightUniform = { value: 0 };
+export function surfMaterial(Type = THREE.MeshStandardMaterial, opts = {}) {
+  const m = new Type({ vertexColors: true, ...opts });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uNight = nightUniform;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 surf; varying vec3 vSurf;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = surf;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSurf; uniform float uNight;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurf.x;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.y;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * vSurf.z * uNight;')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= step(vSurf.x, 0.4);\n#endif');
+  };
+  m.customProgramCacheKey = () => 'surf';
+  return m;
+}
+export const vertexMat = surfMaterial();
+const caps = (r, len) => new THREE.CapsuleGeometry(r, len, 3, 8);
 export const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 export const pick = (a, r = Math.random) => a[Math.floor(r() * a.length)];
 
@@ -39,12 +58,13 @@ export function personParts(o = {}, ox = 0, oy = 0, oz = 0) {
   const P = (geo, color, x, y, z, extra = {}) => ({ geo, color, x: x + ox, y: y + oy, z: z + oz, ...extra });
   const parts = [];
   if (o.skirt) parts.push(P(new THREE.CylinderGeometry(0.2, 0.32, 0.8, 8), pants, 0, 0.42, 0));
-  else for (const s of [-1, 1]) parts.push(P(B(0.15, 0.84, 0.17), pants, s * 0.1, 0.42, 0));
-  parts.push(P(B(0.44, 0.62, 0.25), shirt, 0, 1.15, 0));                 // badan
-  for (const s of [-1, 1]) parts.push(P(B(0.11, 0.58, 0.13), shirt, s * 0.28, 1.15, 0, { rz: s * 0.08 })); // lengan
-  for (const s of [-1, 1]) parts.push(P(B(0.09, 0.12, 0.1), skin, s * 0.3, 0.8, 0));      // tangan
-  parts.push(P(B(0.12, 0.1, 0.12), skin, 0, 1.5, 0));                    // leher
-  parts.push(P(new THREE.SphereGeometry(0.15, 10, 8), skin, 0, 1.66, 0)); // kepala polos
+  else for (const s of [-1, 1]) parts.push(P(caps(0.085, 0.7), pants, s * 0.1, 0.43, 0));
+  parts.push(P(caps(0.2, 0.3), shirt, 0, 1.15, 0, { sx: 1.08, sz: 0.66 })); // badan
+  for (const s of [-1, 1]) parts.push(P(caps(0.055, 0.48), shirt, s * 0.26, 1.13, 0, { rz: s * 0.1 })); // lengan
+  for (const s of [-1, 1]) parts.push(P(new THREE.SphereGeometry(0.055, 6, 5), skin, s * 0.29, 0.81, 0));      // tangan
+  parts.push(P(new THREE.CylinderGeometry(0.055, 0.065, 0.14, 7), skin, 0, 1.49, 0)); // leher
+  parts.push(P(new THREE.SphereGeometry(0.125, 12, 10), skin, 0, 1.65, 0, { sy: 1.15 })); // kepala polos
+  if (!o.hat) parts.push(P(new THREE.SphereGeometry(0.137, 12, 6, 0, 6.2832, 0, 1.5), 0x17110d, 0, 1.67, 0.018, { sy: 1.12, rx: 0.3 })); // rambut
   if (o.hat === 'cap') parts.push(P(new THREE.CylinderGeometry(0.155, 0.155, 0.08, 10), o.hatColor ?? 0x212121, 0, 1.77, 0), P(B(0.2, 0.03, 0.14), o.hatColor ?? 0x212121, 0, 1.74, -0.17));
   if (o.hat === 'hijab') parts.push(P(new THREE.SphereGeometry(0.175, 10, 8), o.hatColor ?? 0xf8bbd0, 0, 1.66, 0.02, { sy: 1.1 }), P(new THREE.CylinderGeometry(0.2, 0.26, 0.2, 10), o.hatColor ?? 0xf8bbd0, 0, 1.47, 0));
   if (o.noken) { // tas noken rajutan khas Papua, berselempang di sisi badan

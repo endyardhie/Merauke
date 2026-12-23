@@ -45,5 +45,5 @@ export function scatter(data, seed) {
       }
     }
   }
-  return { trees, palms, musamus };
+  return { trees, palms, musamus, free };
 }

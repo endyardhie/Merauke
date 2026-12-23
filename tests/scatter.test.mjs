@@ -16,7 +16,7 @@ test('scatter avoids roads and buildings', () => {
     assert.ok(!pointInPolygon(x, z, d.buildings[0].p));
   }
 });
-test('scatter deterministic', () => assert.deepEqual(scatter(d, 7), scatter(d, 7)));
+test('scatter deterministic', () => { const { free: _a, ...a } = scatter(d, 7), { free: _b, ...b } = scatter(d, 7); assert.deepEqual(a, b); });
 test('palms only near coast', () => {
   const dc = { ...d, roads: [...d.roads, { id: 3, t: 'residential', w: 6, p: [-2950, 0, -2950, 400] }] };
   const s = scatter(dc, 3);

@@ -1,14 +1,18 @@
 // Fungsi geometri murni (tanpa three) untuk polyline/poligon datar [x0,z0,x1,z1,...].
 
 // Pita selebar `width` di bidang y=0. Vertex genap = sisi kiri, ganjil = kanan.
+// road = [sisi -1..1, jarak sepanjang jalan (m), setengah lebar] per verteks, untuk shader aspal.
 export function ribbon(p, width) {
   const n = p.length / 2, hw = width / 2, cap = width * 2;
-  const positions = new Float32Array(n * 6), indices = new Uint32Array((n - 1) * 6);
+  const positions = new Float32Array(n * 6), road = new Float32Array(n * 6), indices = new Uint32Array((n - 1) * 6);
   const nrm = (i) => { // normal kiri segmen i→i+1: (dz, -dx)
     const dx = p[i * 2 + 2] - p[i * 2], dz = p[i * 2 + 3] - p[i * 2 + 1], L = Math.hypot(dx, dz) || 1;
     return [dz / L, -dx / L];
   };
+  let along = 0;
   for (let i = 0; i < n; i++) {
+    if (i) along += Math.hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1]);
+    road.set([-1, along, hw, 1, along, hw], i * 6);
     const a = nrm(Math.max(0, i - 1)), b = nrm(Math.min(n - 2, i));
     let mx = a[0] + b[0], mz = a[1] + b[1];
     const ml = Math.hypot(mx, mz);
@@ -20,7 +24,7 @@ export function ribbon(p, width) {
     positions[o + 3] = x - mx * len; positions[o + 5] = z - mz * len;
   }
   for (let i = 0; i < n - 1; i++) indices.set([2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2], i * 6);
-  return { positions, indices };
+  return { positions, indices, road };
 }
 
 export function polygonArea(p) {

@@ -36,3 +36,7 @@ test('wallEdges orients every wall so triangle (a,b,b+h) faces outward', () => {
     }
   }
 });
+test('ribbon road coords: side -1/1, running length in meters, half width', () => {
+  const { road } = ribbon([0, 0, 3, 4, 3, 10], 8);
+  assert.deepEqual([...road], [-1, 0, 4, 1, 0, 4, -1, 5, 4, 1, 5, 4, -1, 11, 4, 1, 11, 4]);
+});

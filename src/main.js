@@ -5,6 +5,7 @@ import { buildLandmarks } from './landmarks.js';
 import { RoadNet } from './roads.js';
 import { Collider } from './collision.js';
 import { CarPhysics, clampToBounds } from './car-physics.js';
+import { nightUniform } from './parts.js';
 import { createCarMesh, syncCar } from './car.js';
 import { ChaseCamera } from './camera.js';
 import { createInput } from './input.js';
@@ -44,19 +45,19 @@ async function loadData() {
 
 const canvas = $('#game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const phone = matchMedia('(pointer: coarse)').matches, maxPr = Math.min(devicePixelRatio, phone ? 1.25 : 1.5); // HP: resolusi, bayangan, dan rumput lebih hemat
+renderer.setPixelRatio(maxPr);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xcfe0ea, 250, 900);
+scene.fog = new THREE.Fog(0xb4cbdc, 160, 950);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.5, 1000);
-const hemi = new THREE.HemisphereLight(0xdcefff, 0x6b5a3a, 1.4);
 const sun = new THREE.DirectionalLight(0xfff4e0, 2.6);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 1, far: 600 });
-sun.shadow.bias = -0.0005;
-scene.add(hemi, sun, sun.target);
+sun.shadow.mapSize.setScalar(phone ? 1024 : 2048);
+Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 1, far: 600 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
+scene.add(sun, sun.target);
 
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
@@ -72,7 +73,7 @@ progress(0.75, 'Membangun kota…');
 await new Promise((r) => setTimeout(r));
 const net = new RoadNet(data.roads);
 const landmarks = buildLandmarks(scene, data, net);
-const world = buildWorld(data, scene, landmarks.clear);
+const world = buildWorld(data, scene, landmarks.clear, phone ? 0.45 : 1);
 const collider = new Collider([...world.colliderPolys, ...landmarks.colliderPolys]);
 progress(1, 'Siap!');
 
@@ -89,10 +90,11 @@ input.on('camera', () => chase.toggle());
 const hud = createHud();
 const minimap = createMinimap($('#minimap'), data);
 input.on('map', () => minimap.setFull(!minimap.isFull));
-const tod = createTimeOfDay(scene, sun, hemi, { nightMaterials: [...world.nightMaterials, ...landmarks.nightMaterials], lampPositions: world.lampPositions, carMesh, camera });
+const tod = createTimeOfDay(renderer, scene, sun, { nightUniform, nightMaterials: [...world.nightMaterials, ...landmarks.nightMaterials], lampPositions: world.lampPositions, carMesh, camera });
 input.on('time', () => hud.toast(TIME_LABEL[tod.next()], 2));
 const audio = createAudio();
 const save = loadSave();
+tod.set('malam', true); renderer.compile(scene, camera); // siapkan shader malam sejak layar muat, supaya tidak tersendat saat ganti waktu
 tod.set(save.time, true);
 audio.setMuted(save.muted); audio.setVolume(save.volume);
 hud.setMoney(save.money);
@@ -193,16 +195,16 @@ function resolveBuildings(c) {
   c.x = hit.x; c.z = hit.z; c.applyHit(hit.nx, hit.nz);
   if (before > 4 && before - Math.abs(c.speed) > 2) crashSpeed = Math.max(crashSpeed, before);
 }
-let last = performance.now(), fpsTime = 0, fpsFrames = 0;
+let last = performance.now(), fpsTime = 0, fpsFrames = 0, raiseAt = 0;
 // Turunkan resolusi bila fps rendah (laptop/HP lemah). Tidak aktif saat tab tersembunyi.
 function adaptQuality(dt) {
   fpsTime += dt; fpsFrames++;
   if (fpsTime < 3) return;
   const fps = fpsFrames / fpsTime; fpsTime = 0; fpsFrames = 0;
-  const pr = renderer.getPixelRatio(), maxPr = Math.min(devicePixelRatio, 1.5);
+  const pr = renderer.getPixelRatio();
   if (fps < 8 || document.hidden) return; // tab sedang ditahan browser, bukan GPU lemah
-  if (fps < 45 && pr > 0.75) { renderer.setPixelRatio(Math.max(0.75, pr - 0.25)); resize(); }
-  else if (fps > 58 && pr < maxPr) { renderer.setPixelRatio(Math.min(maxPr, pr + 0.25)); resize(); }
+  if (fps < 48 && pr > 0.75) { raiseAt = clock + 60; renderer.setPixelRatio(Math.max(0.75, pr - 0.25)); resize(); }
+  else if (fps > 58 && pr < maxPr && clock > raiseAt) { renderer.setPixelRatio(Math.min(maxPr, pr + 0.25)); resize(); }
 }
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.25, (now - last) / 1000); last = now; clock += dt;
@@ -249,13 +251,14 @@ renderer.setAnimationLoop((now) => {
       audio.say(say, 1, { interrupt: false });
     }
   }
-  syncCar(carMesh, car, input.state.steer, input.state.brake, dt);
+  syncCar(carMesh, car, input.state.steer, input.state.brake, dt, offRoad);
   chase.update(dt, car);
   hud.setSpeed(car.speed * 3.6);
   markerBuf.length = landmarkMarkers.length;
   markerBuf.push(...missions.markers());
   minimap.draw(car, missions.route, markerBuf);
   tod.update(dt, car.x, car.z);
+  world.update(dt, car.x, car.z);
   landmarks.update(dt, tod.nightLevel);
   renderer.render(scene, camera);
 });
