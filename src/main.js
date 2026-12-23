@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LANDMARKS } from './geo.js';
+import { LANDMARKS, SIGNALS } from './geo.js';
 import { buildWorld } from './world.js';
 import { buildLandmarks } from './landmarks.js';
 import { RoadNet } from './roads.js';
@@ -17,6 +17,8 @@ import { createAudio } from './audio.js';
 import { createMissions } from './missions.js';
 import { loadSave, writeSave } from './save.js';
 import { createTraffic } from './traffic.js';
+import { createSignals } from './signals.js';
+import { createWaterGuard } from './water-guard.js';
 import { createLife } from './life.js';
 import { pushCircle } from './collision.js';
 import { createAnnouncer } from './announcer.js';
@@ -75,7 +77,7 @@ progress(0.75, 'Membangun kota…');
 await new Promise((r) => setTimeout(r));
 const net = new RoadNet(data.roads);
 const landmarks = buildLandmarks(scene, data, net);
-const world = buildWorld(data, scene, landmarks.clear, phone ? 0.45 : 1);
+const world = buildWorld(data, scene, landmarks, phone ? 0.45 : 1);
 const collider = new Collider([...world.colliderPolys, ...landmarks.colliderPolys]);
 progress(1, 'Siap!');
 
@@ -103,7 +105,8 @@ hud.setMoney(save.money);
 input.on('time', () => { save.time = tod.current; writeSave(save); });
 const missions = createMissions({ scene, net, hud, audio, save, data, getTime: () => tod.current });
 input.on('interact', () => missions.interact(car));
-const traffic = createTraffic(scene, net);
+const signals = createSignals(scene, net);
+const traffic = createTraffic(scene, net, signals);
 const hunt = createNokenHunt({ scene, net, data, hud, audio, save });
 createChat();
 const board = createLeaderboard({ save });
@@ -112,16 +115,14 @@ input.on('horn', (on) => audio.horn(on));
 const unlockAudio = () => audio.unlock();
 addEventListener('keydown', unlockAudio); addEventListener('pointerdown', unlockAudio);
 const landmarkMarkers = [
-  { ...LANDMARKS.masjid, kind: 'masjid' }, { ...LANDMARKS.mopah, kind: 'mopah' }, { ...LANDMARKS.lampuSatu, kind: 'lampuSatu' }, { ...LANDMARKS.noken, kind: 'noken' },
+  ...SIGNALS.map((s) => ({ ...s, kind: 'lampu' })),
+  ...Object.entries(LANDMARKS).map(([kind, l]) => ({ ...l, kind })),
   ...(data.pois.tuguLibra ? [{ x: data.pois.tuguLibra[0], z: data.pois.tuguLibra[1], kind: 'tugu' }] : []),
 ];
 const markerBuf = [...landmarkMarkers];
 // Suara pemandu: nama jalan baru + sapaan di tempat terkenal.
 const announcer = createAnnouncer([
-  { ...LANDMARKS.masjid, r: 120, text: LINES.masjid },
-  { ...LANDMARKS.mopah, r: 260, text: LINES.mopah },
-  { ...LANDMARKS.lampuSatu, r: 260, text: LINES.lampuSatu },
-  { ...LANDMARKS.noken, r: 70, text: LINES.noken },
+  ...Object.entries(LANDMARKS).map(([kind, l]) => ({ ...l, text: LINES[kind] })),
   ...(data.pois.tuguLibra ? [{ x: data.pois.tuguLibra[0], z: data.pois.tuguLibra[1], r: 60, text: LINES.tugu }] : []),
 ], { gap: 4 });
 input.on('reset', () => {
@@ -191,7 +192,9 @@ for (const b of document.querySelectorAll('[data-hold], #topbar [data-act], #tou
 }
 
 let offRoad = false, roadCheck = 0, clock = 0, crashSpeed = 0;
+const keepDry = createWaterGuard(data, net, landmarks.decks); // Sungai Maro: hanya dermaga yang bisa dilewati
 function resolveBuildings(c) {
+  keepDry(c);
   const hit = collider.resolve(c.x, c.z, 1.6);
   if (!hit.hit) return;
   const before = Math.abs(c.speed);
@@ -237,6 +240,7 @@ renderer.setAnimationLoop((now) => {
   missions.update(dt, car, crashed);
   if (started) hunt.update(dt, car);
   board.tick();
+  signals.update(dt);
   traffic.update(dt, car, audio);
   life.update(dt, car);
   audio.setEngine(car.speed / 25, input.state.throttle);
@@ -266,4 +270,4 @@ renderer.setAnimationLoop((now) => {
   landmarks.update(dt, tod.nightLevel);
   renderer.render(scene, camera);
 });
-window.__game = { car, net, renderer, scene, data, camera, tod, audio, hud, missions, traffic, life };
+window.__game = { car, net, renderer, scene, data, camera, tod, audio, hud, missions, traffic, life, signals };

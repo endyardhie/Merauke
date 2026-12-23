@@ -44,9 +44,9 @@ test('compact drops tiny buildings and buildings under masjid', () => {
   assert.equal(d.buildings[0].p.length, 8); // closing point removed
 });
 
-test('tiles cover bounds with 9 tiles', () => {
+test('tiles cover bounds with 12 tiles', () => {
   const t = tiles(BOUNDS);
-  assert.equal(t.length, 9);
+  assert.equal(t.length, 12);
   for (const b of t) assert.ok(b.s < b.n && b.w < b.e);
 });
 
@@ -72,4 +72,16 @@ test('service roads crossing a landmark area are dropped', () => {
   const els = [N(1, -120, 100), N(2, -70, 100), N(3, 500, 500), N(4, 600, 500),
     W(10, [1, 2], { highway: 'service' }), W(11, [3, 4], { highway: 'service' })];
   assert.deepEqual(compact(els).roads.map((r) => r.id), [11]);
+});
+
+test('a river whose bank is split into several ways becomes one clipped polygon', () => {
+  const els = [N(1, -9000, -500), N(2, 9000, -500), N(3, 9000, -300), N(4, -9000, -300),
+    W(10, [1, 2]), W(11, [4, 3]), W(12, [2, 3]), W(13, [4, 1]), // arah potongan sengaja campur aduk
+    { type: 'relation', id: 20, tags: { type: 'multipolygon', natural: 'water', water: 'river' }, members: [10, 11, 12, 13].map((ref) => ({ type: 'way', ref, role: 'outer' })) }];
+  const [river, ...rest] = compact(els).water;
+  assert.equal(rest.length, 0);
+  assert.equal(river.river, 1);
+  const xs = river.p.filter((_, i) => i % 2 === 0), zs = river.p.filter((_, i) => i % 2);
+  assert.deepEqual([Math.min(...xs), Math.max(...xs)], [BOUNDS.minX - 600, BOUNDS.maxX + 600]);
+  assert.deepEqual([Math.min(...zs), Math.max(...zs)].map(Math.round), [-500, -300]);
 });

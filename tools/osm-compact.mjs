@@ -75,6 +75,37 @@ function segDist(px, pz, ax, az, bx, bz) {
   return Math.hypot(px - ax - t * dx, pz - az - t * dz);
 }
 
+const grow = (b, m) => ({ minX: b.minX - m, maxX: b.maxX + m, minZ: b.minZ - m, maxZ: b.maxZ + m });
+
+// Menyambung potongan tepi (arah bebas) menjadi satu cincin tertutup, atau null bila ada yang putus.
+function joinRing(lines) {
+  const rest = lines.filter((l) => l.length >= 4), out = rest.shift()?.slice();
+  if (!out) return null;
+  while (rest.length) {
+    const x = out.at(-2), z = out.at(-1);
+    const i = rest.findIndex((l) => (l[0] === x && l[1] === z) || (l.at(-2) === x && l.at(-1) === z));
+    if (i < 0) return null;
+    const [l] = rest.splice(i, 1);
+    if (l[0] === x && l[1] === z) out.push(...l.slice(2));
+    else for (let k = l.length - 4; k >= 0; k -= 2) out.push(l[k], l[k + 1]);
+  }
+  return out[0] === out.at(-2) && out[1] === out.at(-1) ? out.slice(0, -2) : null;
+}
+
+// Potong poligon ke kotak (Sutherland–Hodgman).
+function clipPoly(p, b) {
+  for (const [ax, lim, sign] of [[0, b.minX, 1], [0, b.maxX, -1], [1, b.minZ, 1], [1, b.maxZ, -1]]) {
+    const out = [], n = p.length;
+    for (let i = 0; i < n; i += 2) {
+      const A = [p[i], p[i + 1]], B = [p[(i + 2) % n], p[(i + 3) % n]], da = (A[ax] - lim) * sign, db = (B[ax] - lim) * sign;
+      if (da >= 0) out.push(...A);
+      if ((da >= 0) !== (db >= 0)) { const t = da / (da - db); out.push(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t); }
+    }
+    p = out;
+  }
+  return p;
+}
+
 // Menyambung potongan garis (array datar) yang ujungnya bertemu.
 function chainLines(lines) {
   const key = (x, z) => x + ',' + z;
@@ -210,11 +241,17 @@ export function compact(elements, opts = {}) {
   }
   for (const e of elements) {
     if (e.type !== 'relation' || e.tags?.type !== 'multipolygon') continue;
+    const pieces = [];
     for (const m of e.members || []) {
       if (m.type !== 'way' || m.role !== 'outer') continue;
       const w = ways.get(m.ref);
-      if (w) addArea(e.tags, closedPoly(w), e.id * 10 + (m.ref % 10));
+      if (!w) continue;
+      const p = closedPoly(w);
+      if (p) addArea(e.tags, p, e.id * 10 + (m.ref % 10)); else pieces.push(pts(w));
     }
+    // Sungai besar: garis tepinya terpecah menjadi beberapa way.
+    const ring = e.tags.natural === 'water' && joinRing(pieces);
+    if (ring) water.push({ p: clipPoly(ring, grow(b, 600)).map(r1), river: 1 });
   }
 
   // Grid ruas jalan utama (sel 100 m) untuk menentukan bangunan "ruko".
@@ -249,7 +286,7 @@ export function compact(elements, opts = {}) {
   }
 
   const coast = chainLines(coastLines);
-  const seaBox = { minX: b.minX - 600, maxX: b.maxX + 600, minZ: b.minZ - 600, maxZ: b.maxZ + 600 };
+  const seaBox = grow(b, 600);
   const sea = opts.seaFallback ? opts.seaFallback.map((p) => ({ p })) : seaFromCoast(coast, seaBox).map((p) => ({ p: p.map(r1) }));
 
   return {

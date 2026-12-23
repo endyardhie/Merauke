@@ -33,7 +33,7 @@ export function createMissions({ scene, net, hud, audio, save, data, getTime }) 
   // Titik penting: landmark + beberapa titik acak di jalan bernama.
   const named = destinationRoads(data.roads);
   const places = [
-    { ...LANDMARKS.masjid }, { ...LANDMARKS.mopah }, { ...LANDMARKS.lampuSatu }, { ...LANDMARKS.noken },
+    ...Object.values(LANDMARKS).map((l) => ({ ...l })),
     ...(data.pois.tuguLibra ? [{ x: data.pois.tuguLibra[0], z: data.pois.tuguLibra[1], name: 'Tugu Libra' }] : []),
   ];
   for (let i = 0; i < 6 && named.length; i++) {
@@ -49,7 +49,7 @@ export function createMissions({ scene, net, hud, audio, save, data, getTime }) 
     p.x = n.px - fz * off; p.z = n.pz + fx * off; // sisi kiri jalan
   }
 
-  const spots = places.slice(0, 8).map((p, i) => {
+  const spots = places.slice(0, 14).map((p, i) => {
     const kind = p.name === LANDMARKS.noken.name ? 'noken' : i % 3 === 2 ? 'paket' : 'penumpang';
     const g = new THREE.Group(); g.position.set(p.x, 0, p.z); g.visible = false; // tampil setelah permainan dimulai
     const pil = pillar(kind === 'noken' ? 0xf2287a : 0xffb300); g.add(pil);

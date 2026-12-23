@@ -26,7 +26,7 @@ Ambil kunci mobil, injak gas pelan-pelan, lalu nikmati kotanya. 🌴
 
 ## 🗺️ Petanya Asli, Bukan Karangan
 
-Jalan dan bangunan di game ini diambil dari **peta Merauke yang sebenarnya**, sekitar **6 × 6 kilometer** dari pusat kota. Ada ribuan jalan dan lebih dari 11 ribu bangunan.
+Jalan dan bangunan di game ini diambil dari **peta Merauke yang sebenarnya**, sekitar **6 × 6,8 kilometer** dari pusat kota. Ada ribuan jalan dan lebih dari 11 ribu bangunan.
 
 Kalau Anda orang Merauke, coba cari jalan rumah sendiri. Siapa tahu ketemu. 🏠
 
@@ -48,6 +48,18 @@ Gerbang udara Merauke. Pintu pertama bagi para perantau yang pulang dan tamu yan
 ### 🌊 Pantai Lampu Satu
 Tempat favorit untuk menutup hari. Di tepi pasir berdiri **mercusuar merah-putih** yang lampunya berputar saat malam. Coba datang waktu **senja**, parkir menghadap laut, lalu diam sebentar. Itu momen terbaik di game ini. 🌇
 
+### ⏳ Kapsul Waktu
+Monumen berbentuk piramida dengan tangga tinggi, tempat mimpi anak-anak Indonesia disimpan.
+
+### 🚢 Pelabuhan Merauke
+Lewati gapuranya, lalu masuk ke dermaga di tepi **Sungai Maro**. Ada kapal, derek, dan tumpukan peti kemas.
+
+### 🎓 Universitas Musamus
+Kampus di ujung selatan peta. Jalannya paling jauh, jadi cocok untuk yang ingin nyetir lama.
+
+### 🏨 Swiss-Belhotel, 🏥 RSUD Merauke, dan 🐾 Halimbar Pet Shop
+Tiga tempat yang akrab bagi warga kota. Penumpang juga sering minta diantar ke sini.
+
 ---
 
 ## 🦌 Merauke yang Hidup
@@ -55,6 +67,7 @@ Tempat favorit untuk menutup hari. Di tepi pasir berdiri **mercusuar merah-putih
 Kota ini tidak sepi. Sambil menyetir, Anda akan bertemu:
 
 - 🚙🏍️ **Mobil dan motor** yang lalu-lalang di lajur kiri. Kadang mereka membunyikan klakson kalau Anda menghalangi jalan.
+- 🚦 **Lampu merah** di sembilan simpang. Mobil dan motor lain berhenti saat merah. Anda tidak didenda kalau menerobos, tapi beri contoh yang baik, ya!
 - 🦌 **Rusa** yang tiba-tiba menyeberang di pinggiran kota. Merauke memang dikenal sebagai kota rusa, jadi pelan-pelan saja, ya!
 - 🟫 **Musamus**, rumah rayap raksasa khas Merauke yang berdiri di padang-padang pinggir kota.
 - 🌴 **Pohon kelapa** di sepanjang pesisir dan pepohonan rindang di tepi jalan.
@@ -136,6 +149,7 @@ Setelah pernah dibuka sekali, gamenya tetap bisa dimainkan **tanpa internet** (k
 
 Karena itu, wajar kalau ada yang belum sempurna:
 - Bentuk bangunan dan landmark dibuat **mirip-mirip saja**, tidak persis aslinya.
+- Letak lampu merah **diperkirakan** dari berita dan nama simpang, dan di game semuanya menyala.
 - Peta mengikuti data terbuka, jadi mungkin ada jalan atau gedung baru yang belum tercatat.
 - Lalu lintasnya masih sederhana dan sesekali bertingkah lucu.
 

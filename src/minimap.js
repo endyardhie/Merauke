@@ -1,7 +1,7 @@
 // Minimap yang ikut berputar, dan peta penuh (utara di atas) yang bisa digeser/di-zoom.
 const MPP = 4; // meter per piksel pada gambar dasar
 // Lencana huruf berwarna (emoji tidak tampil sama di semua perangkat).
-const ICON = { masjid: ['M', '#1b7f3b'], mopah: ['B', '#1565c0'], lampuSatu: ['P', '#00838f'], tugu: ['T', '#8d6e00'], noken: ['N', '#f2287a'], pickup: ['!', '#ff8f00'], target: ['★', '#e64a19'] };
+const ICON = { masjid: ['M', '#1b7f3b'], mopah: ['B', '#1565c0'], lampuSatu: ['L', '#00838f'], tugu: ['T', '#8d6e00'], noken: ['N', '#f2287a'], kapsul: ['K', '#6a4c93'], rsud: ['+', '#d32f2f'], pelabuhan: ['D', '#0d47a1'], swissbel: ['H', '#bf360c'], unmus: ['U', '#7d1f22'], halimbar: ['P', '#0f8b8d'], lampu: ['', '#263238'], pickup: ['!', '#ff8f00'], target: ['★', '#e64a19'] };
 const ROAD_STYLE = (t) => {
   const b = t.replace('_link', '');
   if (['motorway', 'trunk', 'primary', 'secondary'].includes(b)) return ['#ffe9a8', 1];
@@ -99,6 +99,11 @@ export function createMinimap(canvas, data) {
         if (d > r) { if (m.kind !== 'target') continue; x = W / 2 + dx / d * r; y = H / 2 + dy / d * r; }
       }
       const [txt, col] = ICON[m.kind] || ['•', '#333'];
+      if (m.kind === 'lampu') { // lampu merah kecil
+        ctx.fillStyle = col; ctx.fillRect(x - 3 * k, y - 7 * k, 6 * k, 14 * k);
+        ['#ff3b30', '#ffcc00', '#34c759'].forEach((c, i) => { ctx.beginPath(); ctx.arc(x, y + (i - 1) * 4.2 * k, 1.8 * k, 0, 7); ctx.fillStyle = c; ctx.fill(); });
+        continue;
+      }
       ctx.beginPath(); ctx.arc(x, y, 8 * k, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill();
       ctx.lineWidth = 2 * k; ctx.strokeStyle = '#fff'; ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.fillText(txt, x, y + 0.5);

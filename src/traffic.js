@@ -1,6 +1,6 @@
 // Lalu lintas sederhana: mobil & motor mengikuti graf jalan di lajur kiri.
 import * as THREE from 'three';
-import { lanePoint } from './lane.js';
+import { lanePoint, inFront, yields } from './lane.js';
 import { mergeParts, vertexMat, B, pick, personParts, randomPersonOpts } from './parts.js';
 import { S, PICKUP, TRIM_COLOR, bodyParts, faceParts, bedParts, wheelSet, wheelParts, rbox } from './vehicles.js';
 import { contactShadow, ROAD_Y } from './car.js';
@@ -86,7 +86,7 @@ const KINDS = [
   { n: 7, r: 0.8, cruise: [4, 5.5], bike: true, edge: true, make: () => bicycleGeo(pick([0x1e88e5, 0xe53935, 0x43a047, 0x212121]), randomPersonOpts()) },
 ];
 
-export function createTraffic(scene, net) {
+export function createTraffic(scene, net, signals = null) {
   const okRoad = (r) => !/^(track|service)$/.test(r.t);
   const agents = [];
   for (const k of KINDS) for (let i = 0, models = []; i < k.n; i++) {
@@ -107,18 +107,19 @@ export function createTraffic(scene, net) {
       const d = Math.hypot(hit.px - car.x, hit.pz - car.z), ahead = (hit.px - car.x) * fx + (hit.pz - car.z) * fz;
       if (d < 70 || d > 260 || (d < 130 && ahead > d * 0.5)) continue; // jangan muncul tiba-tiba di depan mata
       if (!BIG.test(hit.road.t) && Math.random() < 0.5) continue;      // lebih sering di jalan besar
-      const { a, b } = hit.seg, flip = Math.random() < 0.5, from = flip ? b : a, to = flip ? a : b;
+      const { a, b } = hit.seg, flip = !hit.road.ow && Math.random() < 0.5, from = flip ? b : a, to = flip ? a : b;
       const e = from.edges.find((x) => x.to === to);
       if (!e) continue;
       setEdge(ag, from, e); ag.s = (flip ? 1 - hit.t : hit.t) * ag.len;
       const [c0, c1] = ag.kind.cruise; ag.cruise = c0 + Math.random() * (c1 - c0); ag.v = ag.cruise;
       ag.h = Math.atan2(-(ag.b.x - ag.a.x), -(ag.b.z - ag.a.z));
+      ag.x = hit.px; ag.z = hit.pz; // posisi lama bisa jauh: tanpa ini langsung dianggap di luar jangkauan
       ag.alive = true; ag.m.visible = true; ag.blocked = 0;
       return;
     }
   };
   const nextEdge = (ag) => {
-    const opts = ag.b.edges.filter((e) => e.to !== ag.a && okRoad(e.road));
+    const opts = ag.b.edges.filter((e) => e.to !== ag.a && okRoad(e.road) && !e.wrong);
     const all = opts.length ? opts : ag.b.edges; // jalan buntu: putar balik
     setEdge(ag, ag.b, all[Math.floor(Math.random() * all.length)]);
   };
@@ -126,15 +127,17 @@ export function createTraffic(scene, net) {
   return {
     agents,
     update(dt, car, audio) {
-      for (const ag of agents) {
-        if (!ag.alive) { spawn(ag, car); continue; }
+      let spawns = 4; // dicicil supaya frame tidak tersendat di tempat yang jalannya jarang
+      for (let i = 0; i < agents.length; i++) {
+        const ag = agents[i];
+        if (!ag.alive) { if (spawns-- > 0) spawn(ag, car); continue; }
         if (Math.hypot(ag.x - car.x, ag.z - car.z) > 290) { ag.alive = false; ag.m.visible = false; continue; }
         // rem bila ada kendaraan/pemain di depan dalam 12 m
         const fx = -Math.sin(ag.h), fz = -Math.cos(ag.h);
-        const inFront = (o) => { const dx = o.x - ag.x, dz = o.z - ag.z, ahead = dx * fx + dz * fz; return ahead > 0 && ahead < 12 && Math.abs(dx * fz - dz * fx) < 2.6; };
-        let blockedBy = inFront(car) ? car : null;
-        for (let j = 0; !blockedBy && j < agents.length; j++) { const o = agents[j]; if (o !== ag && o.alive && inFront(o)) blockedBy = o; }
-        const target = blockedBy ? 0 : ag.cruise;
+        let blockedBy = inFront(ag, car) ? car : null;
+        for (let j = 0; !blockedBy && j < agents.length; j++) { const o = agents[j]; if (o !== ag && o.alive && yields(ag, o, i > j)) blockedBy = o; }
+        const line = signals ? signals.stopAhead(ag.x, ag.z, fx, fz, ag.v) : Infinity; // lampu merah: melambat lalu berhenti di garis
+        const target = blockedBy ? 0 : Math.min(ag.cruise, line < 1.5 ? 0 : Math.sqrt(8 * (line - 1)));
         ag.v += Math.max(-10 * dt, Math.min(3 * dt, target - ag.v));
         ag.blocked = blockedBy === car ? ag.blocked + dt : 0;
         ag.honkCd -= dt;

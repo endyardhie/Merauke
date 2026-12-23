@@ -39,7 +39,7 @@ export class RoadNet {
       for (let i = 0; i + 3 < road.p.length; i += 2) {
         const ax = road.p[i], az = road.p[i + 1], bx = road.p[i + 2], bz = road.p[i + 3];
         const a = node(ax, az), b = node(bx, bz), len = Math.hypot(bx - ax, bz - az);
-        a.edges.push({ to: b, len, road }); b.edges.push({ to: a, len, road });
+        a.edges.push({ to: b, len, road }); b.edges.push({ to: a, len, road, wrong: !!road.ow }); // wrong = melawan arah
         const s = { a, b, road };
         this.segs.push(s);
         this.grid.add(s, Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz));

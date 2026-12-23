@@ -8,6 +8,12 @@ export const LINES = {
   mopah: 'Selamat datang di Bandara Mopah',
   lampuSatu: 'Selamat datang di Pantai Lampu Satu',
   noken: 'Selamat datang di Toko NOKEN.ID, pasarnya Pace Mace!',
+  kapsul: 'Ini Kapsul Waktu, tempat mimpi anak-anak Indonesia disimpan',
+  rsud: 'Anda melewati RSUD Merauke. Pelan-pelan, ya.',
+  pelabuhan: 'Selamat datang di Pelabuhan Merauke, di tepi Sungai Maro',
+  swissbel: 'Anda melewati Swiss-Belhotel Merauke',
+  unmus: 'Selamat datang di Universitas Musamus',
+  halimbar: 'Ini Halimbar Pet Shop, tempat belanja sahabat berbulu',
   tugu: 'Ini Tugu Libra, ikon Kota Merauke',
   nokenFirst: 'Wah, dapat noken! Masih ada sembilan belas lagi tersembunyi di kota.',
   nokenAll: 'Hebat sekali, Pace! Semua noken sudah ditemukan. Ini bonus lima puluh ribu rupiah!',
@@ -41,5 +47,5 @@ export function allClips(roads, landmarkNames) {
 
 // Ejaan untuk mesin suara: singkatan dan angka ditulis seperti diucapkan.
 const NUM = { 1: 'satu', 2: 'dua', 3: 'tiga', 4: 'empat', 5: 'lima', 6: 'enam', I: 'satu', II: 'dua', III: 'tiga' };
-export const pronounce = (text) => text.replace(/NOKEN\.ID/g, 'Noken Aidi').replace(/\bTMP\b/g, 'Te Em Pe').replace(/\bBTN\b/g, 'Be Te En').replace(/\bSD\b/g, 'Es De')
+export const pronounce = (text) => text.replace(/RSUD/g, 'Er Es U De').replace(/Swiss-Belhotel/g, 'Swis Bel Hotel').replace(/Pet Shop/g, 'Pet Syop').replace(/NOKEN\.ID/g, 'Noken Aidi').replace(/\bTMP\b/g, 'Te Em Pe').replace(/\bBTN\b/g, 'Be Te En').replace(/\bSD\b/g, 'Es De')
   .replace(/Al-Aqsha/g, 'Al Aksa').replace(/\b(III|II|I|[1-6])\b/g, (m) => NUM[m]).replace(/([^.!?])$/, '$1.');

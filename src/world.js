@@ -233,7 +233,7 @@ export function instanced(geo, mat, items, place, cell = 500) {
   return out;
 }
 
-export function buildWorld(data, scene, clear = [], quality = 1) {
+export function buildWorld(data, scene, { clear = [], palms = [] } = {}, quality = 1) {
   // Bangunan OSM di area landmark diganti model buatan tangan.
   const keep = (b) => { const [a, c, d, e] = bbox(b.p), x = (a + d) / 2, z = (c + e) / 2; return !clear.some((k) => Math.hypot(x - k.x, z - k.z) < k.r); };
   data = { ...data, buildings: data.buildings.filter(keep) };
@@ -311,9 +311,11 @@ export function buildWorld(data, scene, clear = [], quality = 1) {
   // Pohon, kelapa, musamus.
   const sc = scatter(data, 7);
   const clearOf = ([x, z]) => !clear.some((k) => Math.hypot(x - k.x, z - k.z) < k.r + 3); // jangan tumbuh menembus landmark
-  sc.trees = sc.trees.filter(clearOf); sc.palms = sc.palms.filter(clearOf);
   const wet = [...(data.sea || []), ...(data.water || []), ...(data.beach || [])].map((w) => ({ p: w.p, b: bbox(w.p) }));
-  const blocked = (x, z) => wet.some(({ p, b }) => x > b[0] && x < b[2] && z > b[1] && z < b[3] && pointInPolygon(x, z, p)) || clear.some((k) => Math.hypot(x - k.x, z - k.z) < k.r + 5);
+  const inWater = (x, z) => wet.some(({ p, b }) => x > b[0] && x < b[2] && z > b[1] && z < b[3] && pointInPolygon(x, z, p));
+  const dryLand = (t) => clearOf(t) && !inWater(t[0], t[1]);
+  sc.trees = sc.trees.filter(dryLand); sc.palms = [...sc.palms.filter(dryLand), ...palms];
+  const blocked = (x, z) => inWater(x, z) || clear.some((k) => Math.hypot(x - k.x, z - k.z) < k.r + 5);
   const vegetation = createVegetation(root, sc, { quality, blocked });
   const musGeo = new THREE.LatheGeometry([[0.01, 3.3], [0.22, 3.1], [0.34, 2.4], [0.55, 1.7], [0.6, 1.0], [0.85, 0.35], [1.0, 0]].reverse().map(([x, y]) => new THREE.Vector2(x, y)), 11);
   root.add(...instanced(musGeo, new THREE.MeshStandardMaterial({ color: 0xb5764c, map: T.dirtTex(), roughness: 1 }), sc.musamus, (o, [x, z, s]) => { o.position.set(x, 0, z); o.scale.setScalar(s); o.rotation.y = x * 13.1 % 6.28; }));

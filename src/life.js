@@ -49,6 +49,7 @@ export function createLife(scene, net, data) {
     for (let tries = 0; tries < 12; tries++) {
       const n = nodes[Math.floor(Math.random() * nodes.length)], d = Math.hypot(n.x - car.x, n.z - car.z);
       if (d < 40 || d > 220) continue;
+      w.x = n.x; w.z = n.z;
       setEdge(w, n, n.edges[Math.floor(Math.random() * n.edges.length)]);
       w.s = Math.random() * w.len; w.side = Math.random() < 0.5 ? 1 : -1;
       w.v = Math.random() < 0.2 ? 0 : 1.0 + Math.random() * 0.6; // sebagian berdiri santai
