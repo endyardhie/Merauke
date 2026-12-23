@@ -97,7 +97,7 @@ Sengaja **tidak ada musik**. Yang terdengar hanya suara-suara yang memang ada di
 
 🚗 deru mesin · 📯 klakson · 🌬️ angin saat ngebut · 🛞 decit ban · 🔔 bel penumpang · 🗣️ sapaan penumpang dalam bahasa Indonesia
 
-> 💡 Suara penumpang memakai suara bawaan perangkat. Di sebagian perangkat suaranya mungkin tidak tersedia, tapi tulisannya tetap muncul di layar.
+> 💡 Pemandu dan penumpang memakai rekaman suara yang ikut di dalam game, jadi terdengar sama di semua perangkat. Suaranya dibuat dengan [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) (suara AI, lisensi OpenRAIL-M). Tulisannya juga selalu muncul di layar.
 
 ---
 

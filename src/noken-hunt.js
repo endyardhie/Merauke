@@ -1,4 +1,5 @@
 // Mini game "Kumpul Noken": 20 tas noken tersembunyi di penjuru kota. Lewati untuk mengambil.
+import { LINES } from './voice-lines.js';
 import * as THREE from 'three';
 import { pickHiddenSpots } from './hunt.js';
 import { mulberry32 } from './geometry.js';
@@ -51,11 +52,11 @@ export function createNokenHunt({ scene, net, data, hud, audio, save }) {
         audio.chime(); hud.setMoney(save.money);
         if (n === NOKEN_TOTAL) {
           save.money += 50000; hud.setMoney(save.money);
-          hud.toast('🎉 Semua 20 noken ditemukan! Bonus Rp 50.000', 6);
-          audio.say('Hebat sekali, Pace! Semua noken sudah ditemukan. Ini bonus lima puluh ribu rupiah!');
+          hud.toast('Semua 20 noken ditemukan! Bonus Rp 50.000', 6, 'star');
+          audio.say(LINES.nokenAll);
         } else {
-          hud.toast(`👜 Noken ditemukan! (${n}/${NOKEN_TOTAL}) +Rp 1.000`, 3);
-          if (n === 1) audio.say('Wah, dapat noken! Masih ada sembilan belas lagi tersembunyi di kota.');
+          hud.toast(`Noken ditemukan! (${n}/${NOKEN_TOTAL}) +Rp 1.000`, 3, 'bag');
+          if (n === 1) audio.say(LINES.nokenFirst);
         }
         writeSave(save);
       }

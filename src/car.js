@@ -45,7 +45,7 @@ export function createCarMesh(color = 0xd6d8d8) {
   body.castShadow = true; body.receiveShadow = true; g.add(body);
 
   // Lampu utama & rem punya material sendiri karena menyala menurut waktu dan rem.
-  const headMat = new THREE.MeshStandardMaterial({ color: 0x8d99a3, roughness: 0.05, metalness: 0.7, emissive: 0xfff2d0, emissiveIntensity: 0.2 });
+  const headMat = new THREE.MeshStandardMaterial({ color: 0x222a31, roughness: 0.05, metalness: 0.7, emissive: 0xfff2d0, emissiveIntensity: 0.2 });
   const brakeMat = new THREE.MeshStandardMaterial({ color: 0x8c0c10, roughness: 0.15, emissive: 0xff1a12, emissiveIntensity: 0 });
   for (const s of [-1, 1]) {
     const h = new THREE.Mesh(rbox(0.42, 0.17, 0.2, 0.06), headMat); h.position.set(s * 0.64, 0.94, -2.55); h.rotation.y = -s * 0.24; g.add(h);

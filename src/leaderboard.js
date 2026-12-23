@@ -27,10 +27,10 @@ export function createLeaderboard({ save }) {
     if (!rows.length) { const li = document.createElement('li'); li.className = 'sys'; li.textContent = 'Belum ada yang ikut. Jadilah yang pertama!'; list.append(li); }
     for (const r of rows) {
       const li = document.createElement('li'); if (r.me) li.className = 'me';
-      const medal = ['🥇', '🥈', '🥉'][r.rank - 1] || `${r.rank}.`;
+      const medal = document.createElement('i'); medal.textContent = r.rank;
       const b = document.createElement('b'); b.textContent = r.name;
       const s = document.createElement('span'); s.textContent = rp(r.score);
-      li.append(medal + ' ', b, s); list.append(li); // textContent: aman dari HTML sisipan
+      li.append(medal, b, s); list.append(li); // textContent: aman dari HTML sisipan
     }
   };
   const send = async () => {
@@ -50,7 +50,7 @@ export function createLeaderboard({ save }) {
     if (on) document.dispatchEvent(new CustomEvent('panel-open', { detail: 'board' }));
     if (!on) { if (unsub) { unsub(); unsub = null; release(); } return; }
     showMine();
-    list.textContent = 'Memuat…';
+    list.innerHTML = '<li class="sys">Memuat…</li>';
     try {
       const { db, d, uid } = await use();
       if (panel.hidden) { release(); return; }

@@ -5,10 +5,10 @@ import { reward, nokenDeadline, nokenReward } from './reward.js';
 import { writeSave } from './save.js';
 import { segDist } from './geometry.js';
 import { personMesh } from './parts.js';
+import { LINES, GREET, THANKS, BUYER, askLine, nearLine, spokenPlace, destinationRoads } from './voice-lines.js';
 export { personMesh };
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const GREET = { pagi: 'Selamat pagi', senja: 'Selamat sore', malam: 'Selamat malam' };
 
 // Sosok manusia polos: badan + kepala bulat tanpa wajah.
 function packageMesh(color = 0xb98a55, tapeColor = 0xe8d3a8) {
@@ -31,7 +31,7 @@ const fmtKm = (m) => (m >= 1000 ? (m / 1000).toFixed(1).replace('.', ',') + ' km
 
 export function createMissions({ scene, net, hud, audio, save, data, getTime }) {
   // Titik penting: landmark + beberapa titik acak di jalan bernama.
-  const named = data.roads.filter((r) => r.n && r.p.length >= 4 && !/^Gang/.test(r.n));
+  const named = destinationRoads(data.roads);
   const places = [
     { ...LANDMARKS.masjid }, { ...LANDMARKS.mopah }, { ...LANDMARKS.lampuSatu }, { ...LANDMARKS.noken },
     ...(data.pois.tuguLibra ? [{ x: data.pois.tuguLibra[0], z: data.pois.tuguLibra[1], name: 'Tugu Libra' }] : []),
@@ -51,7 +51,7 @@ export function createMissions({ scene, net, hud, audio, save, data, getTime }) 
 
   const spots = places.slice(0, 8).map((p, i) => {
     const kind = p.name === LANDMARKS.noken.name ? 'noken' : i % 3 === 2 ? 'paket' : 'penumpang';
-    const g = new THREE.Group(); g.position.set(p.x, 0, p.z);
+    const g = new THREE.Group(); g.position.set(p.x, 0, p.z); g.visible = false; // tampil setelah permainan dimulai
     const pil = pillar(kind === 'noken' ? 0xf2287a : 0xffb300); g.add(pil);
     const fig = kind === 'noken' ? packageMesh(0xf2287a, 0xffffff) : kind === 'paket' ? packageMesh() : personMesh(); g.add(fig);
     scene.add(g);
@@ -79,9 +79,9 @@ export function createMissions({ scene, net, hud, audio, save, data, getTime }) 
     if (active) { targetMark.x = active.to.x; targetMark.z = active.to.z; markerList.push(targetMark); return; }
     spots.forEach((s, i) => { if (s.cooldown <= 0) markerList.push(pickupMarks[i]); });
   };
-  let active = null, offer = null, rerouteCooldown = 0, offerTimer = 0, cancelArmed = 0, rerouteTimer = 0, pitch = 1;
+  let active = null, offer = null, rerouteCooldown = 0, offerTimer = 0, cancelArmed = 0, rerouteTimer = 0, voice = 'pria';
 
-  const speak = (text) => { hud.showDialog('Penumpang', text, 5); audio.say(text, pitch); };
+  const speak = (...lines) => { hud.showDialog('Penumpang', lines.join(' '), 5); audio.say(lines, { voice }); };
   const finish = (car) => {
     const noken = active.kind === 'noken', left = noken ? active.deadline - active.t : 0;
     const r = noken ? nokenReward(active.dist, left, active.integrity) : reward(active.dist, active.t, active.hits);
@@ -91,20 +91,22 @@ export function createMissions({ scene, net, hud, audio, save, data, getTime }) 
     const stars = '★'.repeat(r.stars) + '☆'.repeat(5 - r.stars);
     if (active.kind === 'penumpang') {
       audio.bell();
-      speak(r.stars >= 5 ? 'Terima kasih banyak, Pace! Nyetirnya enak sekali.' : r.stars >= 3 ? 'Terima kasih, sudah sampai. Hati-hati di jalan, ya.' : 'Aduh, tadi banyak tabrak-tabrak... Tapi terima kasih sudah antar.');
+      speak(THANKS[r.stars >= 5 ? 2 : r.stars >= 3 ? 1 : 0]);
       const p = personMesh(); p.position.set(car.x + 3, 0, car.z); scene.add(p); setTimeout(() => scene.remove(p), 8000);
     } else if (noken) {
       audio.bell();
-      const line = r.stars >= 4 ? 'Wah, paket NOKEN.ID sudah sampai, masih mulus! Terima kasih, Pace!' : r.stars >= 2 ? 'Paketnya sampai, terima kasih. Agak penyok sedikit, tapi tidak apa-apa.' : 'Aduh, paketnya penyok sekali... Tapi terima kasih sudah antar.';
-      hud.showDialog('Pembeli', line, 5); audio.say(line, pitch);
+      const line = BUYER[r.stars >= 4 ? 2 : r.stars >= 2 ? 1 : 0];;
+      hud.showDialog('Pembeli', line, 5); audio.say(line, { voice });
     } else audio.chime();
-    hud.toast(`${noken ? `Paket NOKEN.ID sampai! Sisa waktu ${fmtTime(left)}` : active.kind === 'paket' ? 'Paket diterima' : 'Sampai tujuan'}! +Rp ${r.money.toLocaleString('id-ID')}  ${stars}`, 4);
+    hud.toast(`${noken ? `Paket NOKEN.ID sampai! Sisa waktu ${fmtTime(left)}.` : active.kind === 'paket' ? 'Paket diterima!' : 'Sampai tujuan!'} +Rp ${r.money.toLocaleString('id-ID')}  ${stars}`, 4, 'star');
     end(20);
   };
   const end = (cooldown) => { active.from.cooldown = cooldown; active.from.fig.visible = false; active = null; target.visible = false; arrow.visible = false; hud.setMission(null); };
-  const missionText = (d) => active.kind === 'noken'
-    ? `📦 NOKEN.ID ke ${active.to.name} — ${fmtKm(d)} — ⏱ ${fmtTime(Math.max(0, active.deadline - active.t))} — paket ${Math.round(active.integrity * 100)}%`
-    : `${active.kind === 'paket' ? 'Antar paket' : 'Antar penumpang'} ke ${active.to.name} — ${fmtKm(d)}`;
+  const missionCard = (d) => {
+    const noken = active.kind === 'noken', sub = [fmtKm(d)];
+    if (noken) sub.push(`sisa ${fmtTime(Math.max(0, active.deadline - active.t))}`, `paket ${Math.round(active.integrity * 100)}%`);
+    return { icon: noken ? 'bag' : active.kind === 'paket' ? 'box' : 'person', title: `${noken ? 'Antar' : active.kind === 'paket' ? 'Antar paket' : 'Antar penumpang'} ke ${active.to.name}`, sub: sub.join(' · '), progress: 1 - d / (active.d0 ??= d) };
+  };
 
   return {
     get active() { return active; },
@@ -123,15 +125,14 @@ export function createMissions({ scene, net, hud, audio, save, data, getTime }) 
       active.deadline = nokenDeadline(active.dist);
       offer.spot.fig.visible = false; offer = null; hud.hideToast();
       target.position.set(active.to.x, 0, active.to.z); target.visible = true; arrow.visible = true;
-      pitch = 0.85 + Math.random() * 0.35;
+      voice = (active.kind === 'penumpang' ? active.from.fig.geometry.userData.woman : Math.random() < 0.5) ? 'wanita' : 'pria';
       if (active.kind === 'penumpang') {
-        const g = GREET[getTime()] || 'Halo';
-        speak(pick([`${g}, Pace Sopir. Tolong antar saya ke ${active.to.name}, ya.`, `${g}! Saya mau ke ${active.to.name}. Santai saja, tidak usah buru-buru.`, `Permisi, Pace, bisa antar ke ${active.to.name}? Terima kasih.`]));
+        speak(GREET[getTime()], askLine(spokenPlace(active.to.name)));
       } else if (active.kind === 'noken') {
-        audio.chime(); hud.toast(`Paket NOKEN.ID dimuat! Waktu ${fmtTime(active.deadline)}. Jangan sampai terbentur!`, 4);
-        hud.showDialog('NOKEN.ID', 'Paket siap diantar, Pace! Pembeli sudah menunggu. Hati-hati, jangan sampai penyok.', 5);
-        audio.say('Paket siap diantar, Pace! Pembeli sudah menunggu. Hati-hati, jangan sampai penyok.', 1.1);
-      } else { audio.chime(); hud.toast(`Paket dimuat. Antar ke ${active.to.name}`, 3); }
+        audio.chime(); hud.toast(`Paket NOKEN.ID dimuat! Waktu ${fmtTime(active.deadline)}. Jangan sampai terbentur!`, 4, 'clock');
+        hud.showDialog('NOKEN.ID', LINES.paketReady, 5, 'bag');
+        audio.say(LINES.paketReady);
+      } else { audio.chime(); hud.toast(`Paket dimuat. Antar ke ${active.to.name}`, 3, 'box'); }
     },
     update(dt, car, hit) {
       cancelArmed = Math.max(0, cancelArmed - dt);
@@ -151,7 +152,7 @@ export function createMissions({ scene, net, hud, audio, save, data, getTime }) 
             const options = s.kind === 'noken' ? [s.lastOffer].filter(Boolean) : places.filter((p) => p !== s && Math.hypot(p.x - s.x, p.z - s.z) >= 1000);
             if (!options.length) break;
             if (!offer) offer = { spot: s, to: s.lastOffer && options.includes(s.lastOffer) ? s.lastOffer : (s.lastOffer = pick(options)) };
-            if ((offerTimer -= dt) <= 0) { offerTimer = 1; hud.toast(s.kind === 'noken' ? `Antar paket NOKEN.ID ke ${offer.to.name}? Ada batas waktu. Tekan E` : `Antar ${s.kind} ke ${offer.to.name}? Tekan E`, 1.2); }
+            if ((offerTimer -= dt) <= 0) { offerTimer = 1; hud.toast(s.kind === 'noken' ? `Antar paket NOKEN.ID ke ${offer.to.name}? Ada batas waktu. Tekan E` : `Antar ${s.kind} ke ${offer.to.name}? Tekan E`, 1.2, s.kind === 'noken' ? 'bag' : s.kind === 'paket' ? 'box' : 'person'); }
           }
           break;
         }
@@ -162,8 +163,8 @@ export function createMissions({ scene, net, hud, audio, save, data, getTime }) 
       if (active.kind === 'noken') {
         if (hit) { active.integrity = Math.max(0, active.integrity - 0.2); hud.toast(`Aduh, paket terbentur! Kondisi ${Math.round(active.integrity * 100)}%`, 2); rerouteTimer = 0; }
         if (active.t >= active.deadline) {
-          audio.say('Waktu habis. Pembeli kecewa, paket dikembalikan ke toko.', 1.1);
-          hud.toast('⏱ Waktu habis! Paket dikembalikan ke toko NOKEN.ID', 4); end(10); return;
+          audio.say(LINES.paketLate);
+          hud.toast('Waktu habis! Paket dikembalikan ke toko NOKEN.ID', 4, 'clock'); end(10); return;
         }
       }
       const d = Math.hypot(car.x - active.to.x, car.z - active.to.z);
@@ -172,9 +173,9 @@ export function createMissions({ scene, net, hud, audio, save, data, getTime }) 
         const r = active.route; let off = Infinity;
         for (let i = 1; i < r.length; i++) off = Math.min(off, segDist(car.x, car.z, r[i - 1][0], r[i - 1][1], r[i][0], r[i][1]));
         if (off > 40 && rerouteCooldown <= 0) { rerouteCooldown = 4; active.route = net.route(car.x, car.z, active.to.x, active.to.z); }
-        hud.setMission(missionText(d));
+        hud.setMission(missionCard(d));
       }
-      if (!active.near && d < 200 && active.kind === 'penumpang') { active.near = true; speak(pick([`Sudah dekat, ya. ${active.to.name} di depan.`, `Nah, itu ${active.to.name} sudah kelihatan.`])); }
+      if (!active.near && d < 200 && active.kind === 'penumpang') { active.near = true; speak(nearLine(spokenPlace(active.to.name))); }
       // Panah: ke titik rute ±30 m di depan mobil.
       let ax = active.to.x, az = active.to.z; const r = active.route;
       let bi = 0, bd = Infinity;

@@ -1,4 +1,4 @@
-// Minimap bulat yang ikut berputar, dan peta penuh (utara di atas) yang bisa digeser/di-zoom.
+// Minimap yang ikut berputar, dan peta penuh (utara di atas) yang bisa digeser/di-zoom.
 const MPP = 4; // meter per piksel pada gambar dasar
 // Lencana huruf berwarna (emoji tidak tampil sama di semua perangkat).
 const ICON = { masjid: ['M', '#1b7f3b'], mopah: ['B', '#1565c0'], lampuSatu: ['P', '#00838f'], tugu: ['T', '#8d6e00'], noken: ['N', '#f2287a'], pickup: ['!', '#ff8f00'], target: ['★', '#e64a19'] };
@@ -95,7 +95,7 @@ export function createMinimap(canvas, data) {
     for (const m of markers) {
       let [x, y] = toScreen(m.x, m.z);
       if (!full) { // tempel ikon di tepi minimap bila di luar jangkauan
-        const r = W / 2 - 14 * k, dx = x - W / 2, dy = y - H / 2, d = Math.hypot(dx, dy);
+        const r = W / 2 - 14 * k, dx = x - W / 2, dy = y - H / 2, d = Math.max(Math.abs(dx), Math.abs(dy));
         if (d > r) { if (m.kind !== 'target') continue; x = W / 2 + dx / d * r; y = H / 2 + dy / d * r; }
       }
       const [txt, col] = ICON[m.kind] || ['•', '#333'];

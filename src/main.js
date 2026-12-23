@@ -23,10 +23,12 @@ import { createAnnouncer } from './announcer.js';
 import { createNokenHunt, NOKEN_TOTAL } from './noken-hunt.js';
 import { createChat } from './chat.js';
 import { createLeaderboard } from './leaderboard.js';
+import { createTitle } from './title.js';
+import { LINES, allClips, clipPath } from './voice-lines.js';
 import { enableOffline } from './pwa.js';
 
 const $ = (s) => document.querySelector(s);
-const bar = $('#loading .bar i'), loadText = $('#loading p');
+const bar = $('#loading .progress i'), loadText = $('#loading p');
 const progress = (f, t) => { bar.style.width = Math.round(f * 100) + '%'; if (t) loadText.textContent = t; };
 
 async function loadData() {
@@ -94,8 +96,8 @@ const tod = createTimeOfDay(renderer, scene, sun, { nightUniform, nightMaterials
 input.on('time', () => hud.toast(TIME_LABEL[tod.next()], 2));
 const audio = createAudio();
 const save = loadSave();
-tod.set('malam', true); renderer.compile(scene, camera); // siapkan shader malam sejak layar muat, supaya tidak tersendat saat ganti waktu
-tod.set(save.time, true);
+for (const t of ['pagi', 'malam', 'senja']) { tod.set(t, true); renderer.compile(scene, camera); } // siapkan semua shader sekarang supaya tidak tersendat saat ganti waktu; layar masuk = senja
+const title = createTitle({ camera, scene, car, carMesh });
 audio.setMuted(save.muted); audio.setVolume(save.volume);
 hud.setMoney(save.money);
 input.on('time', () => { save.time = tod.current; writeSave(save); });
@@ -116,11 +118,11 @@ const landmarkMarkers = [
 const markerBuf = [...landmarkMarkers];
 // Suara pemandu: nama jalan baru + sapaan di tempat terkenal.
 const announcer = createAnnouncer([
-  { ...LANDMARKS.masjid, r: 120, text: 'Anda melewati Masjid Raya Al-Aqsha Merauke' },
-  { ...LANDMARKS.mopah, r: 260, text: 'Selamat datang di Bandara Mopah' },
-  { ...LANDMARKS.lampuSatu, r: 260, text: 'Selamat datang di Pantai Lampu Satu' },
-  { ...LANDMARKS.noken, r: 70, text: 'Selamat datang di Toko Noken ID, pasarnya Pace Mace!' },
-  ...(data.pois.tuguLibra ? [{ x: data.pois.tuguLibra[0], z: data.pois.tuguLibra[1], r: 60, text: 'Ini Tugu Libra, ikon Kota Merauke' }] : []),
+  { ...LANDMARKS.masjid, r: 120, text: LINES.masjid },
+  { ...LANDMARKS.mopah, r: 260, text: LINES.mopah },
+  { ...LANDMARKS.lampuSatu, r: 260, text: LINES.lampuSatu },
+  { ...LANDMARKS.noken, r: 70, text: LINES.noken },
+  ...(data.pois.tuguLibra ? [{ x: data.pois.tuguLibra[0], z: data.pois.tuguLibra[1], r: 60, text: LINES.tugu }] : []),
 ], { gap: 4 });
 input.on('reset', () => {
   const n = net.snap(car.x, car.z);
@@ -129,29 +131,30 @@ input.on('reset', () => {
 });
 // Layar awal: tombol Mulai membuka audio (wajib gestur pengguna) + sapaan TTS.
 const startBtn = $('#start');
-loadText.textContent = 'Siap! Tekan Mulai.';
-enableOffline();
+$('#loading').classList.add('ready');
+enableOffline(allClips(data.roads, [...Object.values(LANDMARKS).map((l) => l.name), 'Tugu Libra']).map((c) => clipPath(c.voice, c.text)));
 startBtn.hidden = false; startBtn.focus();
 let started = false;
 startBtn.addEventListener('click', () => {
   started = true;
   audio.unlock();
-  $('#loading').style.display = 'none';
-  const hello = 'Selamat datang di Merauke, Pace! Selamat jalan-jalan.';
-  hud.showDialog('Merauke', hello, 5); audio.say(hello);
+  if (phone) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); // layar penuh di HP bila didukung
+  $('#loading').classList.add('gone'); document.body.classList.remove('title');
+  title.end(); chase.from(car); tod.set(save.time);
+  hud.showDialog('Merauke', LINES.hello, 5); audio.say(LINES.hello);
 }, { once: true });
 
 // Menu jeda.
 let paused = false;
 const pauseEl = $('#pause'), muteBtn = pauseEl.querySelector('[data-act="mute"]'), vol = $('#volume');
 const renderPause = () => {
-  muteBtn.textContent = 'Suara: ' + (save.muted ? 'Mati' : 'Nyala');
+  muteBtn.setAttribute('aria-checked', !save.muted);
   vol.value = save.volume;
   const avg = save.delivered ? (save.starsSum / save.delivered).toFixed(1).replace('.', ',') : '–';
-  pauseEl.querySelector('.stats').innerHTML = `Uang: <b>Rp ${save.money.toLocaleString('id-ID')}</b><br>Antaran selesai: <b>${save.delivered}</b> · Rata-rata bintang: <b>${avg}</b><br>Paket NOKEN.ID: <b>${save.nokenRuns}</b> · Noken ditemukan: <b>${hunt.found}/${NOKEN_TOTAL}</b>`;
+  pauseEl.querySelector('.stats').innerHTML = [['Uang', 'Rp ' + save.money.toLocaleString('id-ID')], ['Antaran', save.delivered], ['Bintang', avg], ['Paket NOKEN.ID', save.nokenRuns], ['Noken', `${hunt.found}/${NOKEN_TOTAL}`]].map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('');
 };
 const setPause = (on) => {
-  if ($('#loading').style.display !== 'none') return;
+  if (!started) return;
   if (paused === on) return;
   paused = on; pauseEl.hidden = !on; input.paused = on;
   input.releaseAll(); audio.setPaused(on);
@@ -164,7 +167,7 @@ pauseEl.querySelector('[data-act="resume"]').addEventListener('click', () => set
 // Bagikan: menu bagikan bawaan HP bila ada, kalau tidak salin link ke clipboard.
 $('#share').addEventListener('click', async (e) => {
   e.currentTarget.blur();
-  const url = location.origin + location.pathname, text = 'Ayo jalan-jalan keliling Merauke naik Hilux! 🚙🌴';
+  const url = location.origin + location.pathname, text = 'Ayo jalan-jalan keliling Merauke naik Hilux!';
   try {
     if (navigator.share) return await navigator.share({ title: document.title, text, url });
     await navigator.clipboard.writeText(url);
@@ -210,6 +213,7 @@ renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.25, (now - last) / 1000); last = now; clock += dt;
   adaptQuality(dt);
   if (paused) { renderer.render(scene, camera); return; }
+  if (!started) { syncCar(carMesh, car, 0, 0, dt); tod.update(dt, car.x, car.z); world.update(dt, car.x, car.z); title.update(dt); renderer.render(scene, camera); return; }
   input.update(dt);
   let crashed = false;
   car.step(dt, input.state, offRoad, resolveBuildings);
@@ -248,7 +252,7 @@ renderer.setAnimationLoop((now) => {
     const say = started && announcer.update(clock, car.x, car.z, tracker.shown);
     if (say) {
       if (!say.startsWith('Jalan ')) hud.toast(say, 3);
-      audio.say(say, 1, { interrupt: false });
+      audio.say(say, { interrupt: false });
     }
   }
   syncCar(carMesh, car, input.state.steer, input.state.brake, dt, offRoad);

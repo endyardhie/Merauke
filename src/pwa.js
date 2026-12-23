@@ -10,8 +10,12 @@ const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform 
 document.getElementById('iosInstall').hidden = !ios || !!navigator.standalone;
 
 // Panggil setelah game selesai dimuat.
-export function enableOffline() {
+export function enableOffline(extra = []) {
   if (!('serviceWorker' in navigator)) return;
+  // Sudah dipasang: simpan juga semua rekaman suara (±6 MB), sedikit demi sedikit supaya tidak mengganggu permainan.
+  if (matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone) caches.open('pace-gas').then(async (c) => {
+    for (const url of extra) if (!await c.match(url)) await c.add(url);
+  }).catch((e) => console.warn('offline', e));
   // Kunjungan pertama: file dimuat sebelum service worker aktif, jadi disimpan dari sini (termasuk yang selesai belakangan).
   if (!navigator.serviceWorker.controller) caches.open('pace-gas').then((c) => {
     const seen = new Set();

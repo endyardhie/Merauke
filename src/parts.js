@@ -77,7 +77,7 @@ export function personParts(o = {}, ox = 0, oy = 0, oz = 0) {
 export function randomPersonOpts(r = Math.random) {
   const woman = r() < 0.45;
   return {
-    skin: pick(SKIN, r), shirt: pick(SHIRT, r), pants: pick(PANTS, r),
+    woman, skin: pick(SKIN, r), shirt: pick(SHIRT, r), pants: pick(PANTS, r),
     skirt: woman && r() < 0.6, hat: woman ? (r() < 0.35 ? 'hijab' : null) : (r() < 0.3 ? 'cap' : null),
     hatColor: pick([0xf8bbd0, 0xffffff, 0x212121, 0x90caf9, 0xa5d6a7, 0xc62828], r),
     noken: r() < 0.3 ? pick(NOKEN, r) : null,
@@ -87,7 +87,7 @@ export function randomPersonOpts(r = Math.random) {
 // Sosok jadi (satu mesh), variasi acak. Geometri disimpan ulang supaya tidak menumpuk di memori.
 const personCache = [];
 export function personMesh() {
-  if (personCache.length < 24) personCache.push(mergeParts(personParts(randomPersonOpts())));
+  if (personCache.length < 24) { const o = randomPersonOpts(), g = mergeParts(personParts(o)); g.userData.woman = o.woman; personCache.push(g); }
   const m = new THREE.Mesh(pick(personCache), vertexMat);
   m.castShadow = true;
   return m;

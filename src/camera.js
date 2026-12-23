@@ -5,6 +5,8 @@ const MODES = [{ dist: 7, height: 2.9 }, { dist: 12, height: 4.8 }];
 
 export class ChaseCamera {
   constructor(camera) { this.camera = camera; this.mode = 0; this.look = new THREE.Vector3(); this.tmp = new THREE.Vector3(); this.first = true; }
+  // Mulai dari posisi kamera sekarang, lalu melayang ke belakang mobil.
+  from(car) { this.look.set(car.x, 1.2, car.z); this.first = false; }
   toggle() { this.mode = (this.mode + 1) % MODES.length; }
   update(dt, car) {
     const m = MODES[this.mode], fx = -Math.sin(car.heading), fz = -Math.cos(car.heading);
