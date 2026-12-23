@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Usulkan Tempat — Pace Gas!</title>
+<meta name="description" content="Usulkan toko, rumah ibadah, sekolah, atau tempat terkenal di Merauke untuk ditambahkan ke game Pace Gas!">
+<meta name="theme-color" content="#2a0f24">
+<link rel="icon" href="assets/icon-192.png">
+<style>
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 20px 14px; background: #2a0f24 url(assets/splash-lebar.webp) center / cover fixed; color: #fff; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif; }
+main { width: min(460px, 100%); padding: 24px 20px 20px; border-radius: 30px; background: #1c1a22f2; border: 1px solid #ffffff24; box-shadow: 0 8px 28px #0006; }
+main > img { display: block; width: 170px; margin: 0 auto 14px; }
+h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.2; letter-spacing: -.3px; } p { margin: 0 0 14px; color: #ebebf5cc; }
+.rule { padding: 12px 14px; border-radius: 16px; background: #ffffff12; font-size: 14px; } .rule b { color: #fff; }
+form { display: grid; gap: 16px; } label { display: grid; gap: 6px; font-weight: 600; }
+input { width: 100%; height: 50px; padding: 0 16px; border-radius: 16px; border: 1px solid #ffffff40; background: #ffffff17; color: #fff; font: inherit; font-weight: 400; } input::placeholder { color: #ebebf599; } input[aria-invalid="true"] { border-color: #ff6961; }
+label small { font-weight: 400; font-size: 13px; line-height: 1.4; color: #ebebf5b3; }
+button, .btn { display: grid; place-items: center; width: 100%; min-height: 54px; border: 0; border-radius: 27px; background: linear-gradient(135deg, #e02435, #d9430f); color: #fff; font: inherit; font-size: 18px; font-weight: 700; text-decoration: none; cursor: pointer; } button:disabled { opacity: .6; cursor: default; }
+.plain { background: #ffffff24; font-size: 16px; margin-top: 10px; min-height: 48px; }
+#status { margin: 0; min-height: 1.5em; font-size: 14px; color: #ffb3ad; } #status:empty { display: none; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <img src="assets/logo.webp" alt="Pace Gas! Jelajah Keliling Merauke">
+  <section id="ask">
+    <h1>Usulkan Tempat</h1>
+    <p>Ada tempat di Kota Merauke yang belum muncul di game? Beri tahu kami.</p>
+    <p class="rule"><b>Yang bisa diusulkan:</b> toko, rumah makan, hotel, sekolah, rumah ibadah, kantor, tempat wisata, dan tempat lain yang dikenal warga.<br><b>Mohon maaf,</b> rumah tinggal pribadi tidak diproses.</p>
+    <form novalidate>
+      <label>Nama tempat
+        <input id="name" maxlength="80" placeholder="Contoh: Toko NOKEN.ID" autocomplete="off" required aria-describedby="status"></label>
+      <label>Link lokasi Google Maps
+        <input id="link" type="text" inputmode="url" placeholder="https://maps.app.goo.gl/…" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-describedby="linkHelp status">
+        <small id="linkHelp">Buka tempatnya di Google Maps, tekan <b>Bagikan</b>, pilih <b>Salin link</b>, lalu tempel di sini.</small></label>
+      <p id="status" role="alert"></p>
+      <button>Kirim Usulan</button>
+    </form>
+  </section>
+  <section id="done" hidden>
+    <h1 tabindex="-1">Terima kasih! Usulan diterima</h1>
+    <p><b id="sent"></b> sudah masuk daftar. Setiap usulan diperiksa satu per satu, jadi belum tentu langsung muncul di game.</p>
+    <a class="btn" href="./">Main Pace Gas!</a>
+    <button type="button" class="plain" id="again">Usulkan tempat lain</button>
+  </section>
+</main>
+<script type="module">
+import { use, release } from './src/firebase.js';
+import { checkPlace } from './src/suggest.js';
+const $ = (s) => document.querySelector(s), form = $('form'), btn = form.querySelector('button'), status = $('#status'), inputs = { name: $('#name'), link: $('#link') };
+let lastAt = 0;
+const show = (done) => { $('#ask').hidden = done; $('#done').hidden = !done; };
+
+async function send({ name, link }) {
+  const { db, d, uid } = await use();
+  try {
+    // usulan + catatan waktu kirim ditulis bersamaan; aturan database menolak bila < 30 detik dari usulan sebelumnya
+    const ts = db.serverTimestamp(), id = db.push(db.ref(d, 'tempat/items')).key;
+    await db.update(db.ref(d), { [`tempat/items/${id}`]: { uid, name, link, ts }, [`tempat/last/${uid}`]: ts });
+  } finally { release(); }
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const place = checkPlace(inputs.name.value, inputs.link.value);
+  for (const [k, el] of Object.entries(inputs)) el.setAttribute('aria-invalid', place.field === k);
+  if (place.error) { status.textContent = place.error; inputs[place.field].focus(); return; }
+  if (Date.now() - lastAt < 30000) { status.textContent = 'Tunggu 30 detik sebelum mengirim usulan berikutnya, ya.'; return; }
+  status.textContent = ''; btn.disabled = true; btn.textContent = 'Mengirim…';
+  try {
+    await Promise.race([send(place), new Promise((_, no) => setTimeout(no, 20000, new Error('waktu habis')))]);
+    lastAt = Date.now(); $('#sent').textContent = place.name; form.reset(); show(true); $('#done h1').focus();
+  } catch (err) { console.warn('usulan', err); status.textContent = 'Usulan belum terkirim. Periksa koneksi internet, tunggu sebentar, lalu coba lagi.'; }
+  btn.disabled = false; btn.textContent = 'Kirim Usulan';
+});
+$('#again').addEventListener('click', () => { show(false); inputs.name.focus(); });
+</script>
+</body>
+</html>

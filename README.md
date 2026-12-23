@@ -62,6 +62,26 @@ Tiga tempat yang akrab bagi warga kota. Penumpang juga sering minta diantar ke s
 
 ---
 
+## 🏪 Tempat Favorit Anda Belum Ada? Usulkan!
+
+Punya toko, atau tahu tempat di Merauke yang pantas muncul di game ini? Kirim usulannya, tidak perlu daftar akun.
+
+<div align="center">
+
+### 📍 [**Usulkan Tempat**](https://endyardhie.github.io/Merauke/usul-tempat.html) 📍
+
+</div>
+
+Isinya hanya dua: **nama tempat** dan **link lokasi dari Google Maps**. Caranya, buka tempatnya di Google Maps, tekan **Bagikan**, lalu **Salin link**.
+
+- ✅ **Yang kami terima:** tempat yang besar, dikenal warga, atau terbuka untuk umum, seperti toko, rumah makan, hotel, sekolah, rumah ibadah, kantor, dan tempat wisata.
+- 🙏 **Mohon maaf, rumah tinggal pribadi tidak diproses.** Ini untuk menjaga privasi penghuninya.
+- 🗺️ Tempatnya harus berada di dalam wilayah peta game, yaitu sekitar 6 × 6,8 kilometer dari pusat kota.
+
+Setiap usulan diperiksa dan ditambahkan satu per satu secara manual. Jadi butuh waktu, dan belum tentu semuanya bisa dimasukkan. Terima kasih sudah ikut melengkapi Merauke! 🙌
+
+---
+
 ## 🦌 Merauke yang Hidup
 
 Kota ini tidak sepi. Sambil menyetir, Anda akan bertemu:

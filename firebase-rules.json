@@ -54,6 +54,35 @@
           ".validate": false
         }
       }
+    },
+    "tempat": {
+      "items": {
+        "$id": {
+          ".write": "auth != null && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['uid', 'name', 'link', 'ts']) && newData.child('ts').val() === newData.parent().parent().child('last').child(auth.uid).val()",
+          "uid": {
+            ".validate": "newData.val() === auth.uid"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 80"
+          },
+          "link": {
+            ".validate": "newData.isString() && newData.val().length <= 1000 && newData.val().matches(/^https:\\/\\/(maps\\.app\\.goo\\.gl\\/|goo\\.gl\\/maps\\/|maps\\.google\\.(com|co\\.id)\\/|(www\\.)?google\\.(com|co\\.id)\\/maps)/)"
+          },
+          "ts": {
+            ".validate": "newData.val() === now"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "last": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.isNumber() && newData.val() === now && (!data.exists() || newData.val() >= data.val() + 30000)"
+        }
+      }
     }
   }
 }
