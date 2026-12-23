@@ -84,10 +84,15 @@ export function randomPersonOpts(r = Math.random) {
   };
 }
 
+// Payung di tangan kanan; kubahnya dibuat dua sisi (sx -1 = sisi dalam).
+const umbrella = (a, b) => [
+  { geo: new THREE.CylinderGeometry(0.012, 0.012, 1.25, 5), color: 0x3a3a3a, x: 0.2, y: 1.45, z: -0.12 },
+  ...[1, -1].map((sx) => ({ geo: new THREE.SphereGeometry(0.72, 8, 3, 0, 6.2832, 0, 0.95), color: a, surf: [0.5, 0, 0], sx, sy: 0.8, x: 0.2, y: 1.52, z: -0.12, faceColor: (i) => ((i < 8 ? i : ((i - 8) >> 1) % 8) % 2 ? a : b) })),
+];
 // Sosok jadi (satu mesh), variasi acak. Geometri disimpan ulang supaya tidak menumpuk di memori.
 const personCache = [];
 export function personMesh() {
-  if (personCache.length < 24) { const o = randomPersonOpts(), g = mergeParts(personParts(o)); g.userData.woman = o.woman; personCache.push(g); }
+  if (personCache.length < 24) { const o = randomPersonOpts(), g = mergeParts(personParts(o)); g.userData.woman = o.woman; if (personCache.length % 4) g.userData.rainy = mergeParts([...personParts(o), ...umbrella(pick(SHIRT), pick(SHIRT))]); personCache.push(g); }
   const m = new THREE.Mesh(pick(personCache), vertexMat);
   m.castShadow = true;
   return m;

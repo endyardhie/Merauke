@@ -203,7 +203,7 @@ Hal-hal berikut ditentukan langsung oleh pembangun selama sesuai semangat rancan
 - tata letak HUD;
 - cara membuat bidang laut dari garis pantai.
 
-## 18. Keputusan teknis dari Claude (boleh dikoreksi)
+## 18. Keputusan teknis (boleh dikoreksi)
 
 - **Pengambilan data:** area dibagi jadi 9 petak (2×2 km), masing-masing diambil terpisah. Ada percobaan ulang dengan jeda yang makin panjang, serta server Overpass cadangan (kumi, private.coffee). Jalur pejalan kaki, tangga, dan jalur sepeda tidak diambil (`footway`, `path`, `steps`, `cycleway`, `pedestrian`); jalan tanah (`track`) tetap. Kalau hasil gzip lebih dari 3 MB, bangunan sangat kecil (< 12 m²) dibuang dan koordinat bangunan disederhanakan.
 - **Tombol sentuh:** selain menyetir, ada tombol kecil untuk Peta, Waktu, Kamera, Reset, dan Jeda.

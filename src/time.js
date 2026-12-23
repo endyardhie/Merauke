@@ -41,7 +41,7 @@ export function createTimeOfDay(renderer, scene, sun, refs) {
           vec2 q = v.xz / (v.y + 0.12) * 1.5 + time * 0.004;
           float n = fbm(q), d = smoothstep(1.0 - cover, 1.18 - cover * 0.8, n + 0.12 * fbm(q * 3.0)) * smoothstep(0.02, 0.18, v.y);
           float lit = clamp(0.55 + 1.6 * (n - fbm(q + dir.xz * 0.22)), 0.0, 1.0); // sisi awan yang menghadap matahari lebih terang
-          if (night > 0.3) { vec2 g = v.xz / (v.y + 0.3) * 90.0; float st = step(0.985, h21(floor(g))) * smoothstep(0.45, 0.0, length(fract(g) - 0.5)); c += st * (night - 0.3) * (1.0 - d); }
+          if (night > 0.3) { vec2 g = v.xz / (v.y + 0.3) * 90.0; float st = step(0.985, h21(floor(g))) * smoothstep(0.45, 0.0, length(fract(g) - 0.5)); c += st * (night - 0.3) * (1.0 - d) * disc; }
           c = mix(c, mix(shade, cloud + sun * 0.12 * pow(s, 4.0), lit), d * 0.88);
           c += disc * sun * smoothstep(0.9993, 0.9997, s) * 12.0 * (1.0 - d * 0.8);
         }
@@ -58,7 +58,7 @@ export function createTimeOfDay(renderer, scene, sun, refs) {
   const pmrem = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene();
   const envSky = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), skyMat); envScene.add(envSky);
   let env = null;
-  const bakeEnv = () => { U.disc.value = 0; const next = pmrem.fromScene(envScene, 0.01, 0.1, 100); U.disc.value = 1; scene.environment = next.texture; env?.dispose(); env = next; };
+  const bakeEnv = () => { const d = U.disc.value; U.disc.value = 0; const next = pmrem.fromScene(envScene, 0.01, 0.1, 100); U.disc.value = d; scene.environment = next.texture; env?.dispose(); env = next; };
 
   // Lampu jalan: tiang + bohlam (instanced) dan 4 PointLight terdekat yang benar-benar menyala.
   const n = lampPositions.length;
@@ -83,19 +83,23 @@ export function createTimeOfDay(renderer, scene, sun, refs) {
   let lampTimer = 0, bakeTimer = 0;
 
   let name = 'pagi', from = toState(PRESETS.pagi), to = from, cur = toState(PRESETS.pagi), t = 1;
+  // Hujan: warna langit memudar ke abu-abu mendung, matahari tertutup, kabut mendekat.
+  let rain = 0, rainBaked = 0; const gray = new THREE.Color();
+  const dull = (c, dark) => { const l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; return c.lerp(gray.setRGB(l * 0.94, l, l * 1.08), 0.82 * rain).multiplyScalar(1 - dark * rain); };
+  const mix = (a, b) => a + (b - a) * rain;
   const apply = () => {
-    for (const k of ['top', 'hor', 'sun', 'ground', 'cloud', 'shade']) U[k].value.copy(cur[k]);
-    U.night.value = cur.night; U.cover.value = cur.cover; U.dir.value.copy(cur.dir);
-    sun.color.copy(cur.sun); sun.intensity = cur.int;
-    scene.fog.color.copy(cur.fog); scene.fog.near = cur.near; scene.fog.far = cur.far;
-    scene.environmentIntensity = cur.env; renderer.toneMappingExposure = cur.exp;
-    const nl = cur.night;
+    for (const [k, dark] of [['top', 0.1], ['hor', 0.22], ['sun', 0], ['ground', 0.3], ['cloud', 0.5], ['shade', 0.25]]) dull(U[k].value.copy(cur[k]), dark);
+    U.night.value = cur.night; U.cover.value = mix(cur.cover, 1.15); U.dir.value.copy(cur.dir); U.disc.value = 1 - rain;
+    dull(sun.color.copy(cur.sun), 0); sun.intensity = cur.int * mix(1, 0.22);
+    dull(scene.fog.color.copy(cur.fog), 0.24); scene.fog.near = mix(cur.near, 25); scene.fog.far = mix(cur.far, 430);
+    scene.environmentIntensity = cur.env * mix(1, 1.45);
+    const nl = Math.max(cur.night, rain * 0.35); // mendung: lampu warung, rumah, dan mobil mulai menyala
     for (const m of nightMaterials) m.emissiveIntensity = nl * 1.2;
-    bulbMat.emissiveIntensity = nl * 6; glowMat.opacity = nl * 0.8; glows.visible = nl > 0.05;
-    for (const l of lamps) { l.intensity = nl * 90; l.visible = nl > 0.02; } // siang: lampu mati tidak ikut dihitung shader
+    bulbMat.emissiveIntensity = cur.night * 6; glowMat.opacity = cur.night * 0.8; glows.visible = cur.night > 0.05;
+    for (const l of lamps) { l.intensity = cur.night * 90; l.visible = nl > 0.02; } // siang: lampu mati tidak ikut dihitung shader
     if (nightUniform) nightUniform.value = nl;
     if (carMesh) {
-      const on = nl >= 0.3;
+      const on = nl >= 0.2;
       for (const h of carMesh.userData.headlights) { h.intensity = on ? 250 + nl * 250 : 0; h.visible = nl > 0.02; }
       carMesh.userData.headMat.emissiveIntensity = on ? 1.5 : 0.2;
       carMesh.userData.night = on;
@@ -113,6 +117,11 @@ export function createTimeOfDay(renderer, scene, sun, refs) {
       for (const k of COLOR_KEYS) cur[k] = from[k].clone();
       for (const k of NUM_KEYS) cur[k] = from[k];
       if (instant) { cur = toState(PRESETS[next]); apply(); bakeEnv(); }
+    },
+    // r 0..1: derasnya hujan; flash 0..1: kilat menerangi seluruh pemandangan sesaat.
+    setRain(r, flash = 0) {
+      if (Math.abs(r - rain) > 0.004 || (r !== rain && (r === 0 || r === 1))) { rain = r; apply(); if (Math.abs(rain - rainBaked) > 0.16 || rain === 0) { rainBaked = rain; bakeEnv(); } }
+      renderer.toneMappingExposure = cur.exp * (1 + flash * 1.1);
     },
     next() { const n2 = ORDER[(ORDER.indexOf(name) + 1) % ORDER.length]; this.set(n2); return n2; },
     update(dt, fx, fz) {

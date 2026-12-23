@@ -144,7 +144,7 @@ body.touch #touch { display: block; }
 #pause .item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 0 14px; font-size: 16px; text-align: left; cursor: pointer; list-style: none; }
 #pause summary::-webkit-details-marker { display: none; }
 #pause .list > * + * { border-top: 1px solid #ffffff14; }
-#pause .item span { flex: 1; } #pause .item > .ic:last-child { width: 18px; height: 18px; opacity: .5; transition: transform .2s; } #pause details[open] .item > .ic:last-child { transform: rotate(90deg); }
+#pause .item span { flex: 1; } #pause .item .val { font-weight: 500; opacity: .65; } #pause .item > .ic:last-child { width: 18px; height: 18px; opacity: .5; transition: transform .2s; } #pause details[open] .item > .ic:last-child { transform: rotate(90deg); }
 .switch { width: 51px; height: 31px; padding: 2px; border-radius: 16px; background: #ffffff33; transition: background .2s; }
 .switch::after { content: ""; display: block; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px #0005; transition: transform .2s; }
 [aria-checked="true"] .switch { background: var(--green); } [aria-checked="true"] .switch::after { transform: translateX(20px); }

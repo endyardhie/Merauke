@@ -12,7 +12,7 @@ export function clampToBounds(x, z) {
 const turnFactor = (v) => (v < 8 ? v / 8 : Math.max(0.45, 1 - 0.55 * (v - 8) / 17));
 
 export class CarPhysics {
-  constructor(x, z, heading) { this.x = x; this.z = z; this.heading = heading; this.speed = 0; this.lat = 0; this.slip = 0; this.box = new Gearbox(); }
+  constructor(x, z, heading) { this.x = x; this.z = z; this.heading = heading; this.speed = 0; this.lat = 0; this.slip = 0; this.wet = 0; this.box = new Gearbox(); }
 
   // resolve(car) dipanggil tiap sub-langkah agar frame panjang tidak menembus bangunan tipis.
   step(dt, input, offRoad, resolve) {
@@ -27,7 +27,7 @@ export class CarPhysics {
     const pull = this.box.step(h, v, rev ? brake : throttle, rev);
     if (throttle > 0 && v >= -0.1) v += ACCEL * pull * throttle * Math.max(0, 1 - v / max) * h;
     if (brake > 0) {
-      if (v > 0.1) v = Math.max(0, v - BRAKE * brake * h);
+      if (v > 0.1) v = Math.max(0, v - BRAKE * (1 - 0.32 * this.wet) * brake * h);
       else v = Math.max(-MAX_R, v - REVERSE * brake * (1 + v / MAX_R) * h);
     }
     if (throttle > 0 && v < -0.1) v = Math.min(0, v + BRAKE * throttle * h); // gas saat mundur = rem
@@ -47,7 +47,7 @@ export class CarPhysics {
       this.lat = c2 * vx - s2 * vz;
     }
     const sharp = Math.abs(steer) > 0.7 && Math.abs(this.speed) > 15;
-    const grip = handbrake ? 1.2 : sharp ? 5 : 14;
+    const grip = (handbrake ? 1.2 : sharp ? 5 : 14) * (1 - 0.45 * this.wet); // jalan basah: ban lebih mudah meluncur
     this.lat *= Math.exp(-grip * h);
     const speedAbs = Math.hypot(this.speed, this.lat);
     this.slip = Math.min(1, Math.abs(this.lat) / Math.max(3, speedAbs) * 2.5);

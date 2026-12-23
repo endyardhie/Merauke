@@ -3,7 +3,7 @@ import { GUIDE, clipPath } from './voice-lines.js';
 import { createEngine, createPassers } from './engine-sound.js';
 
 export function createAudio() {
-  let ctx = null, master = null, fx = null, voiceBus = null, noise = null, engine = null, passers = null, hornNode = null, skid = null, wind = null, tyre = null, dirt = null, surf = null, leaves = null, crickets = null;
+  let ctx = null, master = null, fx = null, voiceBus = null, noise = null, engine = null, passers = null, hornNode = null, skid = null, wind = null, tyre = null, dirt = null, surf = null, leaves = null, crickets = null, hiss = null, patter = null, roof = null, wetTyre = null, wiper = null;
   let clock = 0, birdAt = 3;
   let muted = false, volume = 0.8;
 
@@ -34,6 +34,15 @@ export function createAudio() {
     const sr = ctx.sampleRate, b = ctx.createBuffer(1, sr * 4, sr), d = b.getChannelData(0), g = ctx.createGain(), s = ctx.createBufferSource();
     for (const [f, every, off, a] of [[4350, 0.5, 0.05, 1], [4780, 0.8, 0.31, 0.6], [3920, 1, 0.62, 0.45]])
       for (let c = off; c < 4; c += every) for (let p = 0; p < 4; p++) for (let i = 0, n = sr * 0.022, o = Math.round((c + p * 0.034) * sr); i < n; i++) d[(o + i) % d.length] += a * Math.sin(i / sr * f * 6.2832) * Math.sin(i / n * Math.PI) ** 2;
+    s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(fx); s.start(); return g;
+  };
+  // Rintik: ribuan tetes acak, 3 detik berulang. low = ketukan di atap seng mobil, selain itu tetes di aspal dan daun.
+  const dropLoop = (low) => {
+    const sr = ctx.sampleRate, b = ctx.createBuffer(1, sr * 3, sr), d = b.getChannelData(0), g = ctx.createGain(), s = ctx.createBufferSource();
+    for (let k = 0; k < (low ? 420 : 1500); k++) {
+      const o = Math.floor(Math.random() * d.length), f = low ? 260 + Math.random() * 900 : 1400 + Math.random() * 4200, a = Math.random() ** 3 * 0.9 + 0.08, tau = low ? 0.009 : 0.0035, n = Math.floor(sr * tau * 6);
+      for (let i = 0; i < n; i++) d[(o + i) % d.length] += a * Math.exp(-i / sr / tau) * (Math.sin(i / sr * f * 6.2832) * 0.7 + (Math.random() - 0.5) * 0.6);
+    }
     s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(fx); s.start(); return g;
   };
   const bird = (peak) => { // kicau pendek dari satu sisi
@@ -99,28 +108,46 @@ export function createAudio() {
       tyre = loopNoise('lowpass', 210, 0.5); dirt = loopNoise('bandpass', 1050, 0.5);
       surf = loopNoise('lowpass', 620, 0.3); leaves = loopNoise('bandpass', 2600, 0.3);
       crickets = cricketLoop();
+      hiss = loopNoise('bandpass', 3400, 0.25); patter = dropLoop(false); roof = dropLoop(true); wetTyre = loopNoise('bandpass', 2300, 0.4); wiper = loopNoise('bandpass', 760, 1.4);
     },
     crank() { if (ctx) engine.crank(); }, // starter, lalu mesin hidup
     // Suara berkendara tiap frame. v: m/s.
-    drive(dt, box, v, slip, offRoad) {
+    drive(dt, box, v, slip, offRoad, wet = 0) {
       if (!ready()) return;
       const t = ctx.currentTime, k = Math.min(1, Math.abs(v) / 25);
       engine.set(box, dt);
-      skid.gain.setTargetAtTime(Math.min(1, slip) * (offRoad ? 0.05 : 0.22), t, 0.05);
+      skid.gain.setTargetAtTime(Math.min(1, slip) * (offRoad ? 0.05 : 0.22) * (1 - 0.75 * wet), t, 0.05); // ban di jalan basah hampir tidak berdecit
+      wetTyre.gain.setTargetAtTime(offRoad ? 0 : wet * k ** 1.3 * 0.2, t, 0.12); // desis air tergilas
       wind.gain.setTargetAtTime(k ** 2 * 0.2, t, 0.2);
       tyre.gain.setTargetAtTime(offRoad ? k * 0.35 : k * 0.5, t, 0.1);
       dirt.gain.setTargetAtTime(offRoad ? Math.min(1, k * 2.2) * (0.05 + Math.random() * 0.09) : 0, t, 0.04); // kerikil dan rumput tergilas
     },
     traffic(agents, car) { if (ready()) passers(agents, car); },
+    // Hujan. cabin: terdengar dari dalam mobil (ketukan di atap); wipe 0..1: kecepatan wiper.
+    rain(rain, cabin, wipe) {
+      if (!ready()) return;
+      const t = ctx.currentTime;
+      hiss.gain.setTargetAtTime(rain ** 1.4 * (cabin ? 0.022 : 0.05), t, 0.4); patter.gain.setTargetAtTime(rain * (cabin ? 0.05 : 0.13), t, 0.4);
+      roof.gain.setTargetAtTime(rain * (cabin ? 0.2 : 0.035), t, 0.3); wiper.gain.setTargetAtTime(cabin ? wipe ** 2 * 0.045 : 0, t, 0.03);
+    },
+    // near 0..1: 1 = petir dekat. Gemuruh panjang yang makin berat, dengan beberapa gelombang.
+    thunder(near) {
+      if (!ready()) return;
+      const t = ctx.currentTime, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), len = 5.5 - near * 1.5, v = 0.16 + 0.34 * near;
+      src.buffer = noise; src.loop = true; src.playbackRate.value = 0.6; f.type = 'lowpass'; f.frequency.setValueAtTime(300 + 1500 * near, t); f.frequency.exponentialRampToValueAtTime(110, t + len * 0.7);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.05 + 0.3 * (1 - near));
+      for (let k = 1; k < 5; k++) g.gain.exponentialRampToValueAtTime(v * (0.75 - k * 0.14) * (0.45 + Math.random() * 0.75), t + len * k * 0.18);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len); src.connect(f).connect(g).connect(fx); src.start(t); src.stop(t + len + 0.1);
+    },
     // Suara sekitar: burung saat terang, jangkrik saat gelap, ombak di dekat air. night 0..1, shore: jarak ke air (m).
-    ambience(dt, night, shore, v) {
+    ambience(dt, night, shore, v, rain = 0) { // hujan: burung dan jangkrik diam, daun lebih berisik
       if (!ready()) return;
       const t = ctx.currentTime, calm = 1 - 0.7 * Math.min(1, Math.abs(v) / 14); clock += dt;
-      crickets.gain.setTargetAtTime(Math.max(0, night - 0.2) * 0.05 * calm, t, 0.5);
-      leaves.gain.setTargetAtTime((0.006 + 0.004 * Math.sin(clock * 0.37)) * calm, t, 0.5);
+      crickets.gain.setTargetAtTime(Math.max(0, night - 0.2) * 0.05 * calm * (1 - Math.min(1, rain * 1.5)), t, 0.5);
+      leaves.gain.setTargetAtTime((0.006 + 0.004 * Math.sin(clock * 0.37) + 0.012 * rain) * calm, t, 0.5);
       const swell = 0.5 + 0.5 * Math.sin(clock * 0.75 + Math.sin(clock * 0.21) * 1.5);
       surf.gain.setTargetAtTime(Math.max(0, 1 - shore / 160) ** 2 * (0.05 + 0.2 * swell ** 2) * calm, t, 0.25);
-      if (night < 0.5 && clock > birdAt) { birdAt = clock + 2.5 + Math.random() * 7; bird(0.028 * calm); }
+      if (night < 0.5 && rain < 0.15 && clock > birdAt) { birdAt = clock + 2.5 + Math.random() * 7; bird(0.028 * calm); }
     },
     horn(on) { if (ready()) hornNode.g.gain.setTargetAtTime(on ? 0.12 : 0, ctx.currentTime, 0.015); },
     crash(strength) {

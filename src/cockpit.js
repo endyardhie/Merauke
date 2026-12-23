@@ -4,6 +4,7 @@ import { mergeParts, vertexMat, B } from './parts.js';
 import { rbox } from './vehicles.js';
 import { canvasTex } from './landmark-kit.js';
 import { REDLINE } from './gearbox.js';
+import { createWindshield } from './windshield.js';
 
 export const EYE = [0.37, 1.47, 0.1];
 const DARK = 0x1b1c1f, SOFT = 0x2a2b2f, LIGHT = 0x9a978f, M = [0.75, 0, 0], GLOSS = [0.35, 0.1, 0], A0 = 0.75 * Math.PI, A1 = 2.25 * Math.PI;
@@ -62,10 +63,13 @@ export function createCockpit() {
   const noken = new THREE.Group(); noken.position.set(0, 1.57, -0.44); g.add(noken);
   noken.add(mesh([bar([0, 0, 0], [0, -0.07, 0], 0.002, 0xd9c08a), ...[0xc62828, 0xf9a825, 0x2e7d32, 0xf9a825].map((color, i) => ({ geo: new THREE.CylinderGeometry(0.021 + i * 0.003, 0.024 + i * 0.003, 0.014, 10), color, surf: [1, 0, 0], y: -0.078 - i * 0.014, sz: 0.5 })),
     ...[-1, 0, 1].map((k) => ({ geo: B(0.003, 0.022, 0.003), color: 0xd9c08a, surf: [1, 0, 0], x: k * 0.014, y: -0.137 }))]));
+  const shield = createWindshield(); g.add(shield.group);
   const sw = { x: 0, z: 0, vx: 0, vz: 0 }; let v0 = 0, h0 = null;
   g.visible = false;
   return {
-    group: g,
+    group: g, wipe: 0,
+    // Hujan di kaca depan; light = warna cahaya sekitar.
+    rain(dt, rain, light) { this.wipe = g.visible ? shield.update(dt, rain, light) : 0; },
     update(dt, car, steer) {
       if (!g.visible || dt <= 0) { h0 = null; return; }
       rim.rotation.z = steer * 1.9;

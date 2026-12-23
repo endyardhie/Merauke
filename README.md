@@ -71,6 +71,7 @@ Kota ini tidak sepi. Sambil menyetir, Anda akan bertemu:
 - 🦌 **Rusa** yang tiba-tiba menyeberang di pinggiran kota. Merauke memang dikenal sebagai kota rusa, jadi pelan-pelan saja, ya!
 - 🟫 **Musamus**, rumah rayap raksasa khas Merauke yang berdiri di padang-padang pinggir kota.
 - 🌴 **Pohon kelapa** di sepanjang pesisir dan pepohonan rindang di tepi jalan.
+- 🌧️ **Hujan** yang turun sendiri sesekali: jalan basah memantulkan lampu, rem lebih panjang, ban mudah meluncur, wiper bergerak, dan warga membuka payung. Bisa diatur di menu Jeda → Cuaca.
 - 🏪 **Warung, tenda makan, dan lapak pinang** di pinggir jalan, lengkap dengan tiang listrik dan plang nama jalan. Letak dan namanya karangan.
 - 🚶 **Warga** yang berjalan santai di sekitar masjid, tugu, bandara, dan pantai.
 
@@ -109,7 +110,7 @@ Penumpangnya ramah: *"Selamat sore, Pace Sopir. Tolong antar saya ke Pantai Lamp
 
 Sengaja **tidak ada musik**. Yang terdengar hanya suara-suara yang memang ada di jalan:
 
-🚗 mesin diesel yang pindah gigi · 🛻 kendaraan lain yang lewat · 🐦 burung saat pagi · 🦗 jangkrik saat malam · 🌊 ombak di tepi air · 📯 klakson · 🌬️ angin saat ngebut · 🛞 decit ban · 🔔 bel penumpang · 🗣️ sapaan penumpang dalam bahasa Indonesia
+🚗 mesin diesel yang pindah gigi · 🛻 kendaraan lain yang lewat · 🐦 burung saat pagi · 🦗 jangkrik saat malam · 🌊 ombak di tepi air · 🌧️ hujan, guntur, dan wiper · 📯 klakson · 🌬️ angin saat ngebut · 🛞 decit ban · 🔔 bel penumpang · 🗣️ sapaan penumpang dalam bahasa Indonesia
 
 > 💡 Pemandu dan penumpang memakai rekaman suara yang ikut di dalam game, jadi terdengar sama di semua perangkat. Suaranya dibuat dengan [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) (suara AI, lisensi OpenRAIL-M). Tulisannya juga selalu muncul di layar.
 
@@ -129,6 +130,7 @@ Sengaja **tidak ada musik**. Yang terdengar hanya suara-suara yang memang ada di
 | **E** | Terima / batalkan antaran |
 | **M** | Buka peta besar |
 | **T** | Ganti waktu |
+| **G** | Ganti cuaca: otomatis, hujan, atau cerah |
 | **C** | Ganti kamera: dekat, jauh, atau **dari kursi sopir** |
 | **R** | Kembali ke jalan kalau nyasar atau nyangkut |
 | **P** | Istirahat (jeda) |

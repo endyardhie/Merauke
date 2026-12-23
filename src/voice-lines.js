@@ -18,6 +18,8 @@ export const LINES = {
   nokenFirst: 'Wah, dapat noken! Masih ada sembilan belas lagi tersembunyi di kota.',
   nokenAll: 'Hebat sekali, Pace! Semua noken sudah ditemukan. Ini bonus lima puluh ribu rupiah!',
   paketReady: 'Paket siap diantar, Pace! Pembeli sudah menunggu. Hati-hati, jangan sampai penyok.',
+  hujan: 'Hujan turun, Pace! Jalannya licin, pelan-pelan saja, ya.',
+  reda: 'Hujan sudah reda. Hati-hati, jalannya masih basah.',
   paketLate: 'Waktu habis. Pembeli kecewa, paket dikembalikan ke toko.',
 };
 export const GREET = { pagi: 'Selamat pagi, Pace Sopir!', senja: 'Selamat sore, Pace Sopir!', malam: 'Selamat malam, Pace Sopir!' };

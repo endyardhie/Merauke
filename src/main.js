@@ -8,6 +8,8 @@ import { CarPhysics, clampToBounds } from './car-physics.js';
 import { nightUniform } from './parts.js';
 import { createCarMesh, syncCar } from './car.js';
 import { createEffects } from './effects.js';
+import { createRain, createReflections } from './rain.js';
+import { Weather, WEATHERS, WEATHER_LABEL, WET } from './weather.js';
 import { ChaseCamera } from './camera.js';
 import { createInput } from './input.js';
 import { StreetTracker } from './street-tracker.js';
@@ -91,6 +93,8 @@ const carMesh = createCarMesh();
 scene.add(carMesh);
 const chase = new ChaseCamera(camera, carMesh);
 const effects = createEffects(scene, renderer, camera);
+const rain = createRain(scene, renderer, camera, phone ? 0.5 : 1);
+const reflections = createReflections(scene, Float32Array.from(world.lampPositions.flatMap(([x, z, a]) => [x - Math.sin(a) * 2.15, 7.7, z - Math.cos(a) * 2.15])));
 const input = createInput(window);
 const tracker = new StreetTracker(0.7);
 
@@ -102,11 +106,14 @@ const tod = createTimeOfDay(renderer, scene, sun, { nightUniform, nightMaterials
 input.on('time', () => hud.toast(TIME_LABEL[tod.next()], 2));
 const audio = createAudio();
 const save = loadSave();
+const weather = new Weather(save.weather);
 for (const t of ['pagi', 'malam', 'senja']) { tod.set(t, true); renderer.compile(scene, camera); } // siapkan semua shader sekarang supaya tidak tersendat saat ganti waktu; layar masuk = senja
 const title = createTitle({ camera, scene, car, carMesh });
 audio.setMuted(save.muted); audio.setVolume(save.volume);
 hud.setMoney(save.money);
 input.on('time', () => { save.time = tod.current; writeSave(save); });
+const nextWeather = () => { save.weather = WEATHERS[(WEATHERS.indexOf(save.weather) + 1) % WEATHERS.length]; weather.setMode(save.weather); writeSave(save); };
+input.on('weather', () => { nextWeather(); hud.toast('Cuaca: ' + WEATHER_LABEL[save.weather], 2, 'rain'); });
 const missions = createMissions({ scene, net, hud, audio, save, data, getTime: () => tod.current });
 input.on('interact', () => missions.interact(car));
 const signals = createSignals(scene, net);
@@ -151,10 +158,10 @@ startBtn.addEventListener('click', () => {
 
 // Menu jeda.
 let paused = false;
-const pauseEl = $('#pause'), muteBtn = pauseEl.querySelector('[data-act="mute"]'), vol = $('#volume');
+const weatherBtn = $('#weather'), pauseEl = $('#pause'), muteBtn = pauseEl.querySelector('[data-act="mute"]'), vol = $('#volume');
 const renderPause = () => {
   muteBtn.setAttribute('aria-checked', !save.muted);
-  vol.value = save.volume;
+  vol.value = save.volume; weatherBtn.lastChild.textContent = WEATHER_LABEL[save.weather];
   const avg = save.delivered ? (save.starsSum / save.delivered).toFixed(1).replace('.', ',') : '–';
   pauseEl.querySelector('.stats').innerHTML = [['Uang', 'Rp ' + save.money.toLocaleString('id-ID')], ['Antaran', save.delivered], ['Bintang', avg], ['Paket NOKEN.ID', save.nokenRuns], ['Noken', `${hunt.found}/${NOKEN_TOTAL}`]].map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('');
 };
@@ -182,6 +189,7 @@ $('#share').addEventListener('click', async (e) => {
   }
 });
 muteBtn.addEventListener('click', () => { save.muted = !save.muted; audio.setMuted(save.muted); writeSave(save); renderPause(); });
+weatherBtn.addEventListener('click', () => { nextWeather(); renderPause(); });
 vol.addEventListener('input', () => { save.volume = +vol.value; audio.setVolume(save.volume); writeSave(save); });
 
 document.body.classList.toggle('touch', matchMedia('(pointer: coarse)').matches);
@@ -206,6 +214,7 @@ function resolveBuildings(c) {
   c.x = hit.x; c.z = hit.z; c.applyHit(hit.nx, hit.nz);
   if (before > 4 && before - Math.abs(c.speed) > 2) crashSpeed = Math.max(crashSpeed, before);
 }
+const glassLight = new THREE.Color(), LAMP_GLOW = new THREE.Color(0xffcf96);
 let last = performance.now(), fpsTime = 0, fpsFrames = 0, raiseAt = 0;
 // Turunkan resolusi bila fps rendah (laptop/HP lemah). Tidak aktif saat tab tersembunyi.
 function adaptQuality(dt) {
@@ -224,6 +233,9 @@ renderer.setAnimationLoop((now) => {
   if (!started) { syncCar(carMesh, car, 0, 0, dt); tod.update(dt, car.x, car.z); world.update(dt, car.x, car.z); title.update(dt); renderer.render(scene, camera); return; }
   input.update(dt);
   let crashed = false;
+  const sky = weather.update(dt); car.wet = weather.wet;
+  if (sky.turn) { const text = sky.turn === 'mulai' ? LINES.hujan : LINES.reda; hud.toast(text, 4, 'rain'); audio.say(text, { interrupt: false }); }
+  if (sky.thunder) audio.thunder(sky.thunder);
   car.step(dt, input.state, offRoad, resolveBuildings);
   if (crashSpeed) { audio.crash(crashSpeed / 20); crashed = true; crashSpeed = 0; }
   // kendaraan NPC dan rusa: dorong mobil pemain keluar (lingkaran)
@@ -247,10 +259,11 @@ renderer.setAnimationLoop((now) => {
   board.tick();
   signals.update(dt);
   traffic.update(dt, car, audio);
-  life.update(dt, car);
-  audio.drive(dt, car.box, car.speed, Math.abs(car.speed) > 8 ? car.slip : 0, offRoad);
+  life.update(dt, car, weather.rain);
+  audio.drive(dt, car.box, car.speed, Math.abs(car.speed) > 8 ? car.slip : 0, offRoad, weather.wet);
   audio.traffic(traffic.agents, car);
-  audio.ambience(dt, tod.nightLevel, shore, car.speed);
+  audio.ambience(dt, tod.nightLevel, shore, car.speed, weather.rain);
+  audio.rain(weather.rain, chase.cabin, carMesh.userData.cockpit.wipe);
   [car.x, car.z] = clampToBounds(car.x, car.z);
   if ((roadCheck -= dt) <= 0) {
     roadCheck = 0.2;
@@ -268,6 +281,11 @@ renderer.setAnimationLoop((now) => {
   syncCar(carMesh, car, input.state.steer, input.state.brake, dt, offRoad);
   chase.update(dt, car, input.state.steer, offRoad);
   effects.update(dt, car, offRoad, sun, tod.nightLevel);
+  WET.uWet.value = weather.wet; WET.uRain.value = weather.rain; WET.uTime.value = clock % 600;
+  rain.update(dt, weather.rain, carMesh, tod.nightLevel);
+  reflections.update(weather.wet, weather.rain, tod.nightLevel, car, traffic.agents, input.state.brake, camera);
+  carMesh.userData.cockpit.rain(dt, weather.rain, glassLight.copy(scene.fog.color).lerp(LAMP_GLOW, 0.1 * tod.nightLevel)); // malam: butir di kaca menangkap cahaya lampu
+  tod.setRain(weather.rain, weather.flash);
   hud.setSpeed(car.speed * 3.6, car.box);
   markerBuf.length = landmarkMarkers.length;
   markerBuf.push(...missions.markers());
@@ -277,4 +295,4 @@ renderer.setAnimationLoop((now) => {
   landmarks.update(dt, tod.nightLevel);
   renderer.render(scene, camera);
 });
-window.__game = { car, net, renderer, scene, data, camera, tod, audio, hud, missions, traffic, life, signals };
+window.__game = { car, net, renderer, scene, data, camera, tod, audio, hud, missions, traffic, life, signals, weather };

@@ -6,6 +6,7 @@ import { mergeParts, vertexMat } from './parts.js';
 import { createVegetation } from './vegetation.js';
 import { buildRoadside } from './roadside.js';
 import * as T from './surface.js';
+import { WET } from './weather.js';
 
 const Y = { beach: 0.04, sea: 0.06, water: 0.08, shoulder: 0.09, aero: 0.1, track: 0.12, service: 0.13, minor: 0.14, main: 0.15, mark: 0.17 };
 const ROAD_BUCKET = (t) => {
@@ -42,27 +43,45 @@ function merge(parts, y) {
   return g;
 }
 
+// Permukaan basah: lapisan air meratakan tekstur, dan tetes hujan membuat riak lingkaran di genangan.
+const WET_HEAD = `uniform float uWet, uRain, uTime;
+  vec3 h3(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }`;
+const WET_NORMAL = `
+  normal = normalize(mix(normal, nonPerturbedNormal, uWet * (0.5 + 0.5 * pud)));
+  if (uRain > 0.02 && vViewPosition.z < 30.0) {
+    vec2 rp = vec2(0.0);
+    for (int i = 0; i < 2; i++) {
+      vec2 g = vW * 2.2 + float(i) * vec2(0.37, 0.71), c = floor(g); vec3 r = h3(c + float(i) * 57.0); vec2 d = fract(g) - 0.5 - (r.xy - 0.5) * 0.5;
+      float t = fract(uTime * 1.3 + r.z), l = length(d), w = l - t * 0.42; rp += d / max(l, 0.01) * sin(w * 60.0) * smoothstep(0.09, 0.0, abs(w)) * (1.0 - t);
+    }
+    normal = normalize(normal + (viewMatrix * vec4(rp.x, 0.0, rp.y, 0.0)).xyz * 0.3 * uRain * (0.15 + 0.85 * pud) * smoothstep(30.0, 12.0, vViewPosition.z));
+  }`;
 const tiled = (t, meters) => { t.repeat.set(1 / meters, 1 / meters); return t; };
 // Material permukaan tanah: ubin dipecah dengan sampel kedua + variasi warna skala besar. `extra` = potongan shader tambahan.
-function groundMat(params, macro, { uniforms = {}, extra = '', key = '', road = false } = {}) {
+// wet = [seberapa gelap, kekasaran, genangan] saat basah kuyup.
+function groundMat(params, macro, { uniforms = {}, extra = '', key = '', road = false, wet = [0.3, 0.5, 0.3] } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, ...params });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uMacro: { value: macro } }, uniforms);
+    Object.assign(sh.uniforms, { uMacro: { value: macro } }, WET, uniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vW;' + (road ? 'attribute vec3 road; varying vec3 vRoad;' : ''))
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = uv;' + (road ? 'vRoad = road;' : ''));
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vW; uniform sampler2D uMacro;' + (road ? 'varying vec3 vRoad;' : '') + (extra.head || ''))
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vW; uniform sampler2D uMacro;' + WET_HEAD + (road ? 'varying vec3 vRoad;' : '') + (extra.head || ''))
       .replace('#include <map_fragment>', `
         vec3 mac = texture2D(uMacro, vW / 170.0).rgb, mic = texture2D(uMacro, vW / 23.0).rgb;
         vec3 tex = mix(texture2D(map, vMapUv).rgb, texture2D(map, mat2(0.8,-0.6,0.6,0.8) * vMapUv * 0.31).rgb, 0.42);
         diffuseColor.rgb *= tex * (0.62 + 0.42 * mac.r + 0.36 * mic.g);
-        ${extra.body || ''}`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${extra.rough || ''}`);
+        ${extra.body || ''}
+        float pud = smoothstep(0.49, 0.64, 0.5 * mac.r + 0.5 * mic.g${extra.pool || ''}) * uWet * ${wet[2].toFixed(2)};
+        diffuseColor.rgb *= (1.0 - ${wet[0].toFixed(2)} * uWet) * (1.0 - 0.4 * pud);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${extra.rough || ''}\nroughnessFactor = mix(roughnessFactor, mix(${wet[1].toFixed(2)}, 0.03, pud), uWet);`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + WET_NORMAL);
   };
   m.customProgramCacheKey = () => 'ground' + key;
   return m;
 }
 // Aspal: debu di tepi, jejak ban mengilap, tetes oli, garis tepi & putus-putus (jalan utama) yang memudar.
 const roadShader = (main) => ({
+  pool: ' + 0.035 * track + 0.07 * smoothstep(1.3, 0.2, e)', // air berkumpul di alur roda dan tepi jalan
   body: `
     float hw = vRoad.z, side = abs(vRoad.x) * hw, e = hw - side, lane = abs(side - hw * 0.5);
     float track = exp(-pow((lane - 0.74) / 0.27, 2.0)), oil = exp(-pow(lane / 0.42, 2.0));
@@ -246,7 +265,7 @@ export function buildWorld(data, scene, { clear = [], palms = [] } = {}, quality
   tiled(asphalt.map, 3); tiled(asphalt.normalMap, 3);
   const planeGeo = new THREE.PlaneGeometry(maxX - minX + 1000, maxZ - minZ + 1000), gp = planeGeo.attributes.position, gu = planeGeo.attributes.uv;
   for (let i = 0; i < gp.count; i++) gu.setXY(i, gp.getX(i) + (minX + maxX) / 2, -gp.getY(i) + (minZ + maxZ) / 2); // uv = meter dunia
-  const ground = new THREE.Mesh(planeGeo, groundMat({ color: 0xffffff, map: grass }, macro, { key: 'grass', extra: {
+  const ground = new THREE.Mesh(planeGeo, groundMat({ color: 0xffffff, map: grass }, macro, { key: 'grass', wet: [0.3, 0.72, 0], extra: {
     body: 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.33, 0.2) * tex.g * 2.6, 0.55 * smoothstep(0.56, 0.72, mac.g * 0.55 + mic.r * 0.5));' } }));
   ground.rotation.x = -Math.PI / 2; ground.position.set((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
   ground.receiveShadow = true; root.add(ground);
@@ -270,7 +289,7 @@ export function buildWorld(data, scene, { clear = [], palms = [] } = {}, quality
   const aero = data.aero || [];
   flat(aero.filter((a) => a.t === 'apron').map((a) => safeFill(a.p)).filter(Boolean), Y.aero, 0xb5b5b2);
   const runways = aero.filter((a) => a.t === 'runway');
-  const asphaltMat = (color, key, extra) => groundMat({ color, map: asphalt.map, normalMap: asphalt.normalMap, normalScale: new THREE.Vector2(0.7, 0.7) }, macro, { key, extra, road: !!extra });
+  const asphaltMat = (color, key, extra) => groundMat({ color, map: asphalt.map, normalMap: asphalt.normalMap, normalScale: new THREE.Vector2(0.7, 0.7) }, macro, { key, extra, road: !!extra, wet: [0.42, 0.2, 1] });
   flat(runways.map((a) => ribbon(a.p, a.w)), Y.aero + 0.01, 0, asphaltMat(0x8a8b8e, 'runway'));
   flat(runways.flatMap((a) => dashes(a.p, 30, 20, 1)), Y.mark, 0xffffff);
 
@@ -278,7 +297,7 @@ export function buildWorld(data, scene, { clear = [], palms = [] } = {}, quality
   for (const r of data.roads) { const k = ROAD_BUCKET(r.t); buckets[k].push(ribbon(r.p, r.w)); pads[k].push(ribbon(r.p, r.w + SHOULDER[k] * 2)); }
   for (const k of ['track', 'service', 'minor', 'main']) {
     const isMain = k === 'main';
-    const pad = flat(pads[k], Y.shoulder, 0, groundMat({ color: 0xb59a72, map: dirt, transparent: true, depthWrite: false }, macro, { key: 'pad' + isMain, road: true, extra: shoulderShader(isMain), uniforms: { uPad: { value: SHOULDER[k] } } }));
+    const pad = flat(pads[k], Y.shoulder, 0, groundMat({ color: 0xb59a72, map: dirt, transparent: true, depthWrite: false }, macro, { key: 'pad' + isMain, road: true, wet: [0.32, 0.4, 0.4], extra: shoulderShader(isMain), uniforms: { uPad: { value: SHOULDER[k] } } }));
     if (pad) pad.renderOrder = isMain ? 2 : 1;
     if (k === 'track') flat(buckets[k], Y[k], 0, groundMat({ color: ROAD_COLOR[k], map: dirt }, macro, { key: 'flat' }));
     else flat(buckets[k], Y[k], 0, asphaltMat(ROAD_COLOR[k], 'road' + isMain, roadShader(isMain)));

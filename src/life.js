@@ -59,9 +59,12 @@ export function createLife(scene, net, data) {
     }
   };
 
+  let umbrellas = false;
   return {
     people,
-    update(dt, car) {
+    // rain 0..1: saat hujan sebagian besar warga membuka payung.
+    update(dt, car, rain = 0) {
+      if (rain > 0.25 !== umbrellas) { umbrellas = !umbrellas; for (const m of [...people.map((w) => w.m), ...walkers.map((w) => w.p)]) { m.userData.base ??= m.geometry; m.geometry = umbrellas ? m.userData.base.userData.rainy ?? m.userData.base : m.userData.base; } }
       for (const w of people) {
         if (!w.alive) { spawnPerson(w, car); continue; }
         w.life -= dt;

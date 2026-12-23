@@ -22,6 +22,7 @@
 <body class="title">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></symbol>
+<symbol id="i-rain" viewBox="0 0 24 24"><path d="M7.500 14.500a4 4 0 0 1-.3-8A5.500 5.500 0 0 1 17.700 7.500a3.500 3.500 0 0 1-.7 7zM8.500 17.500l-1 2.500M12.500 17.500l-1 2.500M16.500 17.500l-1 2.500"/></symbol>
 <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4L3.5 6.2v13.6L9 17.6l6 2.2 5.500-2.200V4L15 6.200zM9 4v13.600M15 6.200v13.600"/></symbol>
 <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4.500 8h3l1.500-2.500h6L16.500 8h3A1.500 1.500 0 0 1 21 9.500v8a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 17.500v-8A1.500 1.500 0 0 1 4.500 8z"/><circle cx="12" cy="13" r="3.500"/></symbol>
 <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.500 5.500v13M15.500 5.500v13" stroke-width="3.200"/></symbol>
@@ -108,12 +109,14 @@
     <div class="list">
       <button data-act="mute" class="item" role="switch" aria-checked="true"><svg class="ic" aria-hidden="true"><use href="#i-sound"/></svg><span>Suara</span><i class="switch"></i></button>
       <label class="item"><span>Volume</span><input type="range" id="volume" min="0" max="1" step="0.05" aria-label="Volume"></label>
+      <button id="weather" class="item" title="Ganti cuaca (G)"><svg class="ic" aria-hidden="true"><use href="#i-rain"/></svg><span>Cuaca</span><b class="val"></b></button>
       <details><summary class="item"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><span>Cara bermain</span><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></summary>
         <div class="help">
-        <p><kbd>W</kbd> gas, <kbd>S</kbd> rem atau mundur, <kbd>A</kbd> <kbd>D</kbd> belok, <kbd>Spasi</kbd> rem tangan (drift). <kbd>H</kbd> klakson, <kbd>M</kbd> peta, <kbd>T</kbd> ganti waktu, <kbd>C</kbd> kamera, <kbd>R</kbd> kembali ke jalan, <kbd>P</kbd> jeda.</p>
+        <p><kbd>W</kbd> gas, <kbd>S</kbd> rem atau mundur, <kbd>A</kbd> <kbd>D</kbd> belok, <kbd>Spasi</kbd> rem tangan (drift). <kbd>H</kbd> klakson, <kbd>M</kbd> peta, <kbd>T</kbd> ganti waktu, <kbd>G</kbd> ganti cuaca, <kbd>C</kbd> kamera, <kbd>R</kbd> kembali ke jalan, <kbd>P</kbd> jeda.</p>
         <p><b>Antar penumpang dan paket.</b> Berhenti di pilar kuning, lalu tekan <kbd>E</kbd> atau tombol Ambil. Ikuti garis biru di peta dan panah biru di atas mobil.</p>
         <p><b>Antar Paket NOKEN.ID.</b> Berhenti di pilar pink depan toko (ikon N di peta). Antar sebelum waktu habis. Tiap tabrakan membuat paket penyok dan upah turun.</p>
         <p><b>Kumpul Noken.</b> 20 tas noken tersembunyi di penjuru kota, ditandai cahaya kuning. Temukan semua untuk bonus Rp 50.000!</p>
+        <p><b>Hujan.</b> Turun sendiri sesekali. Jalan basah membuat rem lebih panjang dan ban mudah meluncur. Mau hujan terus atau cerah terus? Pilih di Cuaca.</p>
         <p>Misi tidak wajib. Jalan-jalan saja juga boleh.</p>
         </div>
       </details>

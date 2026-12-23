@@ -9,6 +9,7 @@ export class ChaseCamera {
   constructor(camera, mesh) { this.camera = camera; this.mesh = mesh; this.mode = 0; this.look = new THREE.Vector3(); this.tmp = new THREE.Vector3(); this.first = true; this.t = 0; }
   // Mulai dari posisi kamera sekarang, lalu melayang ke belakang mobil.
   from(car) { this.look.set(car.x, 1.2, car.z); this.first = false; }
+  get cabin() { return !!MODES[this.mode].cabin; }
   toggle() {
     this.mode = (this.mode + 1) % MODES.length; const m = MODES[this.mode];
     this.mesh.userData.setCabin(!!m.cabin); document.body.classList.toggle('cabin', !!m.cabin); this.camera.near = m.cabin ? 0.2 : 0.5; this.camera.updateProjectionMatrix();
