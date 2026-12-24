@@ -3,7 +3,7 @@ const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   Space: 'handbrake',
 };
-const ACTIONS = { KeyH: 'horn', KeyE: 'interact', KeyM: 'map', KeyT: 'time', KeyG: 'weather', KeyB: 'garage', KeyC: 'camera', KeyR: 'reset', KeyP: 'pause', Escape: 'pause' };
+const ACTIONS = { KeyH: 'horn', KeyE: 'interact', KeyM: 'map', KeyT: 'time', KeyG: 'weather', KeyB: 'garage', KeyF: 'photo', KeyC: 'camera', KeyR: 'reset', KeyP: 'pause', Escape: 'pause' };
 
 export function createInput(root = window) {
   const held = new Set(), listeners = {};

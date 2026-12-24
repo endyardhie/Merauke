@@ -17,7 +17,7 @@ button { border: 0; background: none; padding: 0; cursor: pointer; }
 #game { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
 #hud { position: fixed; inset: 0; pointer-events: none; }
 .osm { position: fixed; left: var(--l); bottom: 2px; font-size: 10px; opacity: .75; text-shadow: 0 1px 2px #000; pointer-events: none; z-index: 5; }
-body:is(.title, .garage) :is(#hud, #minimap, .bar, #touch, .osm) { visibility: hidden; }
+body:is(.title, .garage, .foto) :is(#hud, #minimap, .bar, #touch, .osm) { visibility: hidden; }
 
 /* Bahan kartu */
 #hud > *, .bar, .sheet { background: var(--glass); border: 1px solid var(--line); box-shadow: var(--shadow); }
@@ -133,6 +133,29 @@ kbd { display: inline-block; min-width: 22px; margin-right: 3px; padding: 2px 6p
 #garage .items b { font-size: 14px; font-weight: 600; } #garage .items small { padding: 0; font-size: 11.5px; } #garage .items em { font-style: normal; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
 #garage .cta { flex: none; min-height: 50px; font-size: 17px; } #garage .cta:disabled { background: #ffffff1f; box-shadow: none; color: var(--dim); cursor: default; filter: none; transform: none; }
 
+/* Mode foto dan album */
+#fotoBtn { right: var(--rt); top: auto; bottom: calc(var(--b) + 226px); padding: 0; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; touch-action: manipulation; }
+#fotoBtn .dot { top: 2px; right: 2px; width: 13px; height: 13px; }
+body.touch #fotoBtn { bottom: auto; top: calc(var(--row2) + 134px); }
+#foto { position: fixed; inset: 0; z-index: 17; pointer-events: none; }
+#foto :is(button, .card) { pointer-events: auto; }
+#foto.flash::after { content: ""; position: absolute; inset: 0; background: #fff; opacity: 0; animation: kilat .45s ease-out; } @keyframes kilat { from { opacity: .95; } }
+#foto .cam > * { position: absolute; }
+#foto .pill { top: var(--t); display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 18px; border-radius: 23px; background: var(--glass); border: 1px solid var(--line); box-shadow: var(--shadow); font-weight: 600; font-size: 15px; }
+#foto .open { left: var(--l); padding-left: 12px; } #foto .cam .back { right: var(--rt); }
+#foto .label { left: 50%; bottom: calc(var(--b) + 104px); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); padding: 7px 16px; border-radius: 17px; background: var(--glass); font-size: 14px; font-weight: 600; text-align: center; } #foto .label.hit { background: #1c8a3c; }
+#foto .shutter { left: 50%; bottom: calc(var(--b) + 10px); width: 80px; height: 80px; margin-left: -40px; border-radius: 50%; border: 5px solid #fff; background: #fff; background-clip: content-box; padding: 5px; box-shadow: var(--shadow); touch-action: manipulation; transition: transform .1s; } #foto .shutter:active { transform: scale(.92); }
+#foto .card { position: absolute; inset: var(--t) var(--rt) var(--b) var(--l); margin: auto; width: min(620px, calc(100vw - 24px)); height: fit-content; max-height: calc(100dvh - var(--t) - var(--b)); display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 28px; background: var(--solid); border: 1px solid var(--line); box-shadow: var(--shadow); }
+#foto .shot canvas { display: block; min-height: 0; flex: 0 1 auto; max-width: 100%; max-height: 60dvh; margin: 0 auto; object-fit: contain; border-radius: 16px; }
+#foto .shot b { font-size: 20px; } #foto .info { margin: 2px 0 0; font-size: 14px; line-height: 1.4; color: var(--dim); }
+#foto .acts { display: flex; gap: 8px; } #foto .acts .cta { min-height: 48px; padding: 0 10px; font-size: 16px; } #foto .plain { background: #ffffff24; box-shadow: none; } #foto .share:not([hidden]) + .save { background: #0071e3; box-shadow: none; }
+#foto .head { display: flex; align-items: center; gap: 12px; padding-left: 4px; font-size: 19px; } #foto .head .count { margin-left: auto; font-weight: 600; color: var(--yellow); }
+#foto .close { display: grid; place-items: center; width: 44px; height: 44px; margin: -7px; } #foto .close .ic { width: 30px; height: 30px; padding: 5px; border-radius: 50%; background: var(--fill); color: var(--dim); }
+#foto .album { height: min(640px, 100%); } #foto .album .info { margin: 0 4px; }
+#foto .grid { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); align-content: start; gap: 12px; }
+#foto .grid div { display: grid; place-items: center; aspect-ratio: 4 / 3; margin-bottom: 5px; border-radius: 14px; background: #ffffff12; color: #ffffff59; overflow: hidden; } #foto .grid .has div { color: var(--yellow); } #foto .grid .ic { width: 34px; height: 34px; } #foto .grid img { width: 100%; height: 100%; object-fit: cover; }
+#foto .grid b { display: block; padding: 0 3px; font-size: 14px; line-height: 1.25; } #foto .grid small { padding: 0 3px; font-size: 12px; color: var(--dim); } #foto .grid .has small { color: #63e08a; }
+
 /* Kontrol sentuh: hanya di layar sentuh */
 #touch { display: none; }
 body.touch #touch { display: block; }
@@ -208,6 +231,9 @@ body.touch #loading .keys { display: none; }
   body.touch :is(.toast, .dialog) { max-width: max(230px, calc(100vw - 480px)); min-width: 0; font-size: 14px; }
   body.touch .toast { top: calc(var(--row2) + 4px); } body.touch .dialog { bottom: calc(var(--b) + 94px); }
   body.touch #minimap:not(.full) { --d: clamp(72px, calc(100dvh - 232px), 124px); width: var(--d); height: var(--d); }
+  body.touch #fotoBtn { top: calc(var(--row2)); right: calc(var(--rt) + clamp(72px, calc(100dvh - 232px), 124px) + 8px); }
+  #foto .shutter { width: 66px; height: 66px; margin-left: -33px; } #foto .label { bottom: calc(var(--b) + 84px); }
+  #foto .shot { flex-direction: row; flex-wrap: wrap; align-content: center; align-items: center; } #foto .shot canvas { max-width: 48%; margin: 0; } #foto .shot > div:nth-of-type(1) { flex: 1; min-width: 40%; } #foto .acts { width: 100%; }
   #garage { gap: 8px; } #garage .items button { padding: 7px 4px 6px; gap: 0; } #garage .art { height: 38px; margin-bottom: 2px; } #garage .art .ic { width: 38px; height: 38px; } #garage .art i, #garage .art > svg:not(.ic) { width: 34px; height: 34px; } #garage .cta { min-height: 44px; }
   #loading { gap: 10px; } #loading h1, #loading .panel { width: min(340px, 42vw); } #loading .panel { gap: 8px; } #loading .keys { display: none; }
   .cta { min-height: 50px; font-size: 17px; } #install { min-height: 44px; font-size: 15px; }

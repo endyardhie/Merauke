@@ -47,6 +47,7 @@
 <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 4l2.500 5.200 5.600.7-4.100 3.900 1.100 5.600L12 16.600l-5.100 2.800L8 13.800 3.900 9.900l5.600-.7z"/></symbol>
 <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7.500 11L12 15.500 16.500 11M5 20h14"/></symbol>
 <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V6M6.500 11L12 5.500 17.500 11" stroke-width="2.600"/></symbol>
+<symbol id="i-foto" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="2.500"/><circle cx="8.500" cy="10" r="1.600"/><path d="M4 17l5-4 3 2.500 4-4.500 4.500 4.500"/></symbol>
 <symbol id="i-garasi" viewBox="0 0 24 24"><path d="M3.500 20V9.500L12 4l8.500 5.500V20M7 20v-8h10v8M7 15h10M7 17.500h10"/></symbol>
 <symbol id="i-pikap" viewBox="0 0 24 24"><path d="M4.600 17H2.500v-4.500L6 11.500 8 7.500h5.500v4.500h8V17h-1.600M9.400 17h5.700"/><circle cx="7" cy="17" r="2.200"/><circle cx="17.500" cy="17" r="2.200"/></symbol>
 <symbol id="i-motor" viewBox="0 0 24 24"><circle cx="5.500" cy="16.500" r="3"/><circle cx="18.500" cy="16.500" r="3"/><path d="M5.500 16.500L8 8H5.800M7.200 11l2.300 4.500h4L15.500 12H21M15.500 12h-3.500"/></symbol>
@@ -68,6 +69,7 @@
   <button id="chatBtn" hidden title="Chat dengan pengunjung lain" aria-label="Chat"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg><i class="dot" hidden></i></button>
   <button id="share" title="Bagikan link game ini" aria-label="Bagikan"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg></button>
 </div>
+<button id="fotoBtn" class="bar" title="Mode foto (F)" aria-label="Mode foto"><svg class="ic" aria-hidden="true"><use href="#i-foto"/></svg><i class="dot" hidden></i></button>
 
 <div id="board" class="sheet" hidden>
   <div class="head"><b>10 Pengemudi Terkaya</b><button type="button" class="close" title="Tutup (Esc)" aria-label="Tutup"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
@@ -92,6 +94,25 @@
   <div class="items"></div>
   <small class="note" aria-live="polite"></small>
   <button type="button" class="cta"></button>
+</div>
+
+<div id="foto" hidden>
+  <div class="cam">
+    <button type="button" class="pill open"><svg class="ic" aria-hidden="true"><use href="#i-foto"/></svg>Album <b class="count"></b></button>
+    <button type="button" class="pill back" title="Selesai (Esc)">Selesai</button>
+    <div class="label" aria-live="polite"></div>
+    <button type="button" class="shutter" data-focus aria-label="Ambil foto"></button>
+  </div>
+  <div class="shot card" hidden>
+    <canvas></canvas>
+    <div><b></b><p class="info" role="status"></p></div>
+    <div class="acts"><button type="button" class="cta share">Bagikan</button><button type="button" class="cta save">Simpan</button><button type="button" class="cta plain back" data-focus>Foto lagi</button></div>
+  </div>
+  <div class="album card" hidden>
+    <div class="head"><b>Album Foto Merauke</b><span class="count"></span><button type="button" data-focus class="close back" title="Tutup (Esc)" aria-label="Tutup"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <p class="info">Foto tempat terkenal dari dekat. Tiap tempat baru memberi Rp 5.000, dan album lengkap memberi bonus Rp 25.000.</p>
+    <ul class="grid"></ul>
+  </div>
 </div>
 
 <div id="touch">
@@ -122,13 +143,15 @@
       <button data-act="mute" class="item" role="switch" aria-checked="true"><svg class="ic" aria-hidden="true"><use href="#i-sound"/></svg><span>Suara</span><i class="switch"></i></button>
       <label class="item"><span>Volume</span><input type="range" id="volume" min="0" max="1" step="0.05" aria-label="Volume"></label>
       <button id="garageBtn" class="item" title="Garasi (B)"><svg class="ic" aria-hidden="true"><use href="#i-garasi"/></svg><span>Garasi</span><b class="val"></b><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></button>
+      <button id="albumBtn" class="item"><svg class="ic" aria-hidden="true"><use href="#i-foto"/></svg><span>Album Foto</span><b class="val"></b><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></button>
       <button id="weather" class="item" title="Ganti cuaca (G)"><svg class="ic" aria-hidden="true"><use href="#i-rain"/></svg><span>Cuaca</span><b class="val"></b></button>
       <details><summary class="item"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><span>Cara bermain</span><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></summary>
         <div class="help">
-        <p><kbd>W</kbd> gas, <kbd>S</kbd> rem atau mundur, <kbd>A</kbd> <kbd>D</kbd> belok, <kbd>Spasi</kbd> rem tangan (drift). <kbd>H</kbd> klakson, <kbd>M</kbd> peta, <kbd>T</kbd> ganti waktu, <kbd>G</kbd> ganti cuaca, <kbd>B</kbd> garasi, <kbd>C</kbd> kamera, <kbd>R</kbd> kembali ke jalan, <kbd>P</kbd> jeda.</p>
+        <p><kbd>W</kbd> gas, <kbd>S</kbd> rem atau mundur, <kbd>A</kbd> <kbd>D</kbd> belok, <kbd>Spasi</kbd> rem tangan (drift). <kbd>H</kbd> klakson, <kbd>M</kbd> peta, <kbd>T</kbd> ganti waktu, <kbd>G</kbd> ganti cuaca, <kbd>B</kbd> garasi, <kbd>F</kbd> foto, <kbd>C</kbd> kamera, <kbd>R</kbd> kembali ke jalan, <kbd>P</kbd> jeda.</p>
         <p><b>Antar penumpang dan paket.</b> Berhenti di pilar kuning, lalu tekan <kbd>E</kbd> atau tombol Ambil. Ikuti garis biru di peta dan panah biru di atas mobil.</p>
         <p><b>Antar Paket NOKEN.ID.</b> Berhenti di pilar pink depan toko (ikon N di peta). Antar sebelum waktu habis. Tiap tabrakan membuat paket penyok dan upah turun.</p>
         <p><b>Kumpul Noken.</b> 20 tas noken tersembunyi di penjuru kota, ditandai cahaya kuning. Temukan semua untuk bonus Rp 50.000!</p>
+        <p><b>Album Foto.</b> Tekan tombol bergambar foto di dekat peta. Geser untuk memutar kamera, cubit atau putar roda tetikus untuk mendekat dan menjauh. Titik merah di tombol berarti ada tempat yang belum difoto di dekatmu.</p>
         <p><b>Garasi.</b> Pakai uangmu untuk membeli motor, truk, cat, dan velg. Motor paling lincah; truk paling pelan, tetapi upah antar 50% lebih besar. Truk harus sudah dipakai saat muatan diambil.</p>
         <p><b>Hujan.</b> Turun sendiri sesekali. Jalan basah membuat rem lebih panjang dan ban mudah meluncur. Mau hujan terus atau cerah terus? Pilih di Cuaca.</p>
         <p>Misi tidak wajib. Jalan-jalan saja juga boleh.</p>

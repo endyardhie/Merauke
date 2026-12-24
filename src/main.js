@@ -31,6 +31,7 @@ import { createChat } from './chat.js';
 import { createLeaderboard } from './leaderboard.js';
 import { createTitle } from './title.js';
 import { createGarage } from './garage.js';
+import { createPhoto } from './photo.js';
 import { item } from './shop.js';
 import { LINES, allClips, clipPath } from './voice-lines.js';
 import { enableOffline } from './pwa.js';
@@ -62,6 +63,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xb4cbdc, 160, 950);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.5, 1000);
+camera.layers.enable(1); // penunjuk misi dan noken; dimatikan saat berfoto
 const sun = new THREE.DirectionalLight(0xfff4e0, 2.6);
 sun.castShadow = true;
 sun.shadow.mapSize.setScalar(phone ? 1024 : 2048);
@@ -160,15 +162,15 @@ startBtn.addEventListener('click', () => {
 
 // Menu jeda.
 let paused = false;
-const garageBtn = $('#garageBtn'), weatherBtn = $('#weather'), pauseEl = $('#pause'), muteBtn = pauseEl.querySelector('[data-act="mute"]'), vol = $('#volume');
+const garageBtn = $('#garageBtn'), albumBtn = $('#albumBtn'), fotoBtn = $('#fotoBtn'), weatherBtn = $('#weather'), pauseEl = $('#pause'), muteBtn = pauseEl.querySelector('[data-act="mute"]'), vol = $('#volume');
 const renderPause = () => {
   muteBtn.setAttribute('aria-checked', !save.muted);
-  vol.value = save.volume; weatherBtn.lastChild.textContent = WEATHER_LABEL[save.weather]; garageBtn.querySelector('.val').textContent = car.spec.name;
+  vol.value = save.volume; weatherBtn.lastChild.textContent = WEATHER_LABEL[save.weather]; garageBtn.querySelector('.val').textContent = car.spec.name; albumBtn.querySelector('.val').textContent = photo.count();
   const avg = save.delivered ? (save.starsSum / save.delivered).toFixed(1).replace('.', ',') : '–';
   pauseEl.querySelector('.stats').innerHTML = [['Uang', 'Rp ' + save.money.toLocaleString('id-ID')], ['Antaran', save.delivered], ['Bintang', avg], ['Paket NOKEN.ID', save.nokenRuns], ['Noken', `${hunt.found}/${NOKEN_TOTAL}`]].map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('');
 };
 const setPause = (on) => {
-  if (!started || garage.on || paused === on) return;
+  if (!started || garage.on || photo.on || paused === on) return;
   paused = on; pauseEl.hidden = !on; input.paused = on;
   input.releaseAll(); audio.setPaused(on);
   if (on) renderPause();
@@ -183,7 +185,14 @@ const openGarage = () => {
   car.speed = 0; car.lat = 0; chase.apply(false); garage.open(car);
 };
 garageBtn.addEventListener('click', openGarage); input.on('garage', openGarage);
-input.on('pause', () => (garage.on ? garage.close() : setPause(!paused)));
+const photo = createPhoto({ renderer, scene, camera, canvas, collider, save, onClose() { hud.setMoney(save.money); input.paused = false; audio.setPaused(false); chase.apply(); } });
+const openPhoto = (album) => {
+  if (!started) return;
+  setPause(false); input.releaseAll(); input.paused = true; audio.setPaused(true);
+  chase.apply(false); photo.open(car, album);
+};
+fotoBtn.addEventListener('click', () => openPhoto(false)); input.on('photo', () => openPhoto(false)); albumBtn.addEventListener('click', () => openPhoto(true));
+input.on('pause', () => (garage.on ? garage.close() : photo.on ? photo.back() : setPause(!paused)));
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); });
 pauseEl.querySelector('[data-act="resume"]').addEventListener('click', () => setPause(false));
 
@@ -214,7 +223,7 @@ for (const b of document.querySelectorAll('[data-hold], #topbar [data-act], #tou
   b.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
-let offRoad = false, shore = Infinity, roadCheck = 0, clock = 0, crashSpeed = 0;
+let photoTip = false, offRoad = false, shore = Infinity, roadCheck = 0, clock = 0, crashSpeed = 0;
 const shores = [...data.coast, ...data.water.filter((w) => w.river)].map((w) => w.p); // garis pantai dan tepi Sungai Maro: tempat ombak terdengar
 const keepDry = createWaterGuard(data, net, landmarks.decks); // Sungai Maro: hanya dermaga yang bisa dilewati
 function resolveBuildings(c) {
@@ -241,6 +250,11 @@ renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.25, (now - last) / 1000); last = now; clock += dt;
   adaptQuality(dt);
   if (garage.on) { garage.update(dt, car); renderer.render(scene, camera); return; }
+  if (photo.on) { // dunia berhenti; langit dan hujan tetap mengikuti kamera
+    photo.update(car); tod.update(dt, car.x, car.z); rain.update(dt, weather.rain, carMesh, tod.nightLevel);
+    reflections.update(weather.wet, weather.rain, tod.nightLevel, car, traffic.agents, input.state.brake, camera);
+    renderer.render(scene, camera); return;
+  }
   if (paused) { renderer.render(scene, camera); return; }
   if (!started) { syncCar(carMesh, car, 0, 0, dt); tod.update(dt, car.x, car.z); world.update(dt, car.x, car.z); title.update(dt); renderer.render(scene, camera); return; }
   input.update(dt);
@@ -281,6 +295,8 @@ renderer.setAnimationLoop((now) => {
     roadCheck = 0.2;
     const n = net.nearest(car.x, car.z, 15);
     offRoad = !n || n.dist > n.road.w / 2 + 1;
+    const near = photo.near(car); fotoBtn.querySelector('.dot').hidden = !near;
+    if (near && !photoTip && !save.album.length && clock > 12) { photoTip = true; hud.toast('Ada tempat terkenal di dekatmu. Tekan tombol foto untuk mengisi album!', 5, 'foto'); }
     shore = Math.min(...shores.map((p) => distToPolyline(car.x, car.z, p)));
     const label = tracker.update(net.streetLabel(car.x, car.z), clock);
     if (label) hud.showStreet(label);
@@ -307,4 +323,4 @@ renderer.setAnimationLoop((now) => {
   landmarks.update(dt, tod.nightLevel);
   renderer.render(scene, camera);
 });
-window.__game = { car, net, renderer, scene, data, camera, tod, audio, hud, missions, traffic, life, signals, weather, garage, save, carMesh, chase };
+window.__game = { car, net, renderer, scene, data, camera, tod, audio, hud, missions, traffic, life, signals, weather, garage, photo, save, carMesh, chase };

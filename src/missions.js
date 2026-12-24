@@ -23,7 +23,7 @@ function packageMesh(color = 0xb98a55, tapeColor = 0xe8d3a8) {
 function pillar(color) {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 40, 20, 1, true),
     new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-  m.position.y = 20; return m;
+  m.position.y = 20; m.layers.set(1); return m; // lapisan 1 = penunjuk, tidak ikut terfoto
 }
 
 const routeLength = (r) => r.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - r[i - 1][0], p[1] - r[i - 1][1]) : 0), 0);
@@ -72,7 +72,7 @@ export function createMissions({ scene, net, hud, audio, save, data, getTime }) 
   };
   const target = new THREE.Group(); target.add(pillar(0xff5722)); target.visible = false; scene.add(target);
   const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.8, 2.2, 3), new THREE.MeshLambertMaterial({ color: 0x1e88e5, emissive: 0x0d47a1, emissiveIntensity: 0.6 }));
-  arrow.geometry.rotateX(-Math.PI / 2); arrow.scale.y = 0.35; arrow.visible = false; scene.add(arrow);
+  arrow.geometry.rotateX(-Math.PI / 2); arrow.scale.y = 0.35; arrow.visible = false; arrow.layers.set(1); scene.add(arrow);
 
   const markerList = [], pickupMarks = spots.map((s) => ({ x: s.x, z: s.z, kind: 'pickup' })), targetMark = { x: 0, z: 0, kind: 'target' };
   const refreshMarkers = () => {

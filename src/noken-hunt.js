@@ -29,7 +29,7 @@ export function createNokenHunt({ scene, net, data, hud, audio, save }) {
     if (n) { const off = n.road.w / 2 + 0.8, fx = -Math.sin(n.heading), fz = -Math.cos(n.heading); x = n.px + fz * off; z = n.pz - fx * off; }
     const g = new THREE.Group(); g.position.set(x, 0, z);
     const bag = new THREE.Mesh(geos[id % geos.length], vertexMat); bag.position.y = 1.4; bag.castShadow = true;
-    g.add(bag, new THREE.Mesh(beamGeo, beamMat));
+    const beam = new THREE.Mesh(beamGeo, beamMat); beam.layers.set(1); g.add(bag, beam);
     g.visible = false; scene.add(g);
     return { id, x, z, g, bag, found: save.nokens.includes(id) };
   });

@@ -135,6 +135,13 @@ Buka **Jeda → Garasi** (atau tekan **B**). Kendaraannya bisa diputar, dan semu
 
 Ada juga 9 warna cat dan 4 model velg yang berlaku untuk semua kendaraan. Belanja tidak menurunkan peringkat, karena papan 10 besar menghitung uang ditambah isi garasi.
 
+### 📸 Album Foto Merauke
+Berhenti di dekat tempat terkenal, lalu tekan tombol foto di dekat peta (atau **F**). Geser untuk memutar kamera, cubit atau putar roda tetikus untuk mendekat dan menjauh.
+
+- 🖼️ Ada **11 tempat** yang bisa dikumpulkan. Setiap tempat baru memberi **Rp 5.000**, dan album yang lengkap memberi bonus **Rp 25.000**.
+- 💚 Fotonya bisa disimpan atau dibagikan, misalnya ke WhatsApp.
+- 📖 Lihat koleksinya di **Jeda → Album Foto**.
+
 ---
 
 ## 🔊 Tanpa Musik, Cuma Suara Kota
@@ -163,6 +170,7 @@ Sengaja **tidak ada musik**. Yang terdengar hanya suara-suara yang memang ada di
 | **T** | Ganti waktu |
 | **G** | Ganti cuaca: otomatis, hujan, atau cerah |
 | **B** | Buka garasi |
+| **F** | Mode foto |
 | **C** | Ganti kamera: dekat, jauh, atau **dari kursi sopir** |
 | **R** | Kembali ke jalan kalau nyasar atau nyangkut |
 | **P** | Istirahat (jeda) |
